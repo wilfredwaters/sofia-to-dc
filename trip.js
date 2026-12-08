@@ -13,14 +13,15 @@ var MODES = {
   errand:{name:'Bus to Sofia for a tube', color:'#ff6a5c'},
   lift:{name:'Car lift', color:'#b7f397'}, gap:{name:'Ridden, not recorded', color:'#ffcf8a'}
 };
-var LEAD = 'lead', ALL = 'all';
 var EVEREST_M = 8849, EARTH_KM = 6371, DAY_MS = 864e5, DEG = Math.PI / 180;
 
 // Seconds at 1x
-var SEC_PER_100KM = 1, RIDE_MIN = 0.4, REST = 0.14, HOLD = 2.8, START = 4, FINALE = 8, PHOTO = 0.35;
-var LAPSE = 0.15, VIDEO = 2, FILM = 8, MARK = 6;        // a frame of a time-lapse; a video; a video the rider moves with
-var NEAR_KM = 3, SLOPE_KM = 0.5;
-var MOVE = {ferry:1, train:0.7, flight:5, errand:3, lift:0.4, gap:0.3};
+var SEC_PER_100KM = 1, RIDE_MIN = 0.4, FIRST_RIDE = 4, REST = 0.14, HOLD = 2.8, START = 2.6, FINALE = 8, PHOTO = 0.35;
+var LAPSE = 0.15, VIDEO = 2, MARK = 6;        // a frame of a time-lapse; a video; a video the rider moves with
+// While a video plays the ride covers `least` to `most` km at about `speed` km a second, for at least `secs`.
+var TOUR_ROLL = {least:20, most:100, speed:14, secs:4}, RIDE_ROLL = {least:4, most:16, speed:2, secs:4};
+var SLOPE_KM = 0.5, AFTER_START = 1e-6;
+var MOVE = {ferry:1, train:4, flight:5, errand:7, journal:1.2, lift:0.4, gap:0.3};
 
 var first = Date.parse(TRIP.first);
 
@@ -44,7 +45,7 @@ function unpack(day, i){
   // Photos in the order the rider passes them, then those from the days off that follow.
   day.beats = day.photos.map(function(p, k){
     var x = p[4] || {};
-    return {k:k, file:p[0], km:p[2], n:x.n || day.n, lapse:!!x.lapse, secs:x.mark ? MARK : x.lapse ? LAPSE : x.kind && x.kind !== 'sphere' ? VIDEO : 0, path:x.path};
+    return {k:k, file:p[0], km:p[2], n:x.n || day.n, lapse:!!x.lapse, secs:x.mark ? MARK : x.lapse ? LAPSE : x.kind && x.kind !== 'sphere' ? VIDEO : 0, film:x.film ? x.secs : 0};
   }).sort(function(a, b){ return a.n - b.n || a.km - b.km || a.k - b.k; });
   day.speed = day.hours ? day.km / day.hours : null;
 
@@ -54,67 +55,61 @@ function unpack(day, i){
   });
   // Stretch to the recorded distance: thinning and trimming shorten the line.
   day.at = day.at.map(function(d){ return d * day.km / sum; });
-  setFilms(day);
 }
 
-// A video shot while riding gets film: the rider's km at each of its seconds.
-// The whole-trip playback moves with one a day, the one that covers most ground.
-function setFilms(day){
-  var made = day.beats.filter(function(x){ return x.path; });
-  made.forEach(function(x){
-    var from = x.km - NEAR_KM;
-    x.film = x.path.map(function(p){
-      var best = {d:Infinity, at:from};
-      day.line.forEach(function(q, k){
-        var d = Math.abs(day.at[k] - x.km) < NEAR_KM && day.at[k] >= from ? km(p, q) : Infinity;
-        if(d < best.d){ best = {d:d, at:day.at[k]}; }
-      });
-      return from = best.at;
-    });
-  });
-  function span(x){ return x.film[x.film.length - 1] - x.film[0]; }
-  made.forEach(function(x){
-    x.km = x.film[0];
-    x.lead = made.every(function(y){ return span(y) <= span(x); });
-  });
-  day.beats.sort(function(a, b){ return a.n - b.n || a.km - b.km || a.k - b.k; });
-}
-
-// Rider's km at a moment of a film.
-function filmKm(x, secs){
-  var end = x.film.length - 1, k = Math.min(end, Math.floor(secs)), n = Math.min(end, k + 1);
-  return x.film[k] + (x.film[n] - x.film[k]) * (secs - Math.floor(secs));
-}
 TRIP.days.forEach(unpack);
 
-// Timing of a ride from km a to km b that pauses a moment at each photo.
-// at(t) gives {km, seen: photos passed, film: the beat whose video moves the rider};
+// Timing of a ride from km a to km b. It pauses a moment at each photo. A video
+// shot while riding doesn't stop the map: it plays while the ride goes on.
+//
+//   ride | photo | ride | video starts ~~~~ ride on ~~~~ | ride | photo
+//
+// at(t) gives {km, seen: photos passed, film: the beat whose video is playing};
 // when(km) is the time it gets there, start(k) the time it reaches photo k.
-// films: LEAD plays a few seconds of one video a day, ALL plays each in full.
-function pace(day, a, b, perKm, perPhoto, films){
-  var before = day.beats.filter(function(x){ return a > 0 && x.n === day.n && x.km <= a; }).length;
-  var beats = day.beats.slice(before).filter(function(x){ return x.n === day.n && x.km <= b; });
-  function filmed(x){ return !!x.film && (films === ALL || x.lead); }
-  function pause(x){ return !filmed(x) ? x.secs || perPhoto : films === ALL ? x.film.length - 1 : Math.min(FILM, x.film.length - 1); }
-  function pauses(list){ return list.reduce(function(s, x){ return s + pause(x); }, 0); }
-  function when(km){ return (km - a) * perKm + pauses(beats.filter(function(x){ return x.km < km; })); }
+// rolls: TOUR_ROLL or RIDE_ROLL. whole: a photo k whose video plays to its end.
+function pace(day, a, b, perKm, perPhoto, rolls, whole){
+  var seen = day.beats.filter(function(x){ return a > 0 && x.n === day.n && x.km <= a; }).length;
+  var beats = day.beats.slice(seen).filter(function(x){ return x.n === day.n && x.km <= b; });
+  var pieces = [], starts = {}, t = 0, at = a, roll = null;
+
+  function add(to, secs){ pieces.push({t:t, secs:secs, from:at, to:to, seen:seen, film:roll && roll.beat}); t += secs; at = to; }
+  function rideTo(to){
+    if(roll && roll.to <= to){ add(roll.to, (roll.to - at) * roll.perKm); roll = null; }
+    if(to > at){ add(to, (to - at) * (roll ? roll.perKm : perKm)); }
+  }
+  // How far the ride goes on while a video plays: up to the next video or time-lapse.
+  function rollFrom(x, i){
+    if(!x.film){ return null; }
+    var all = x.k === whole, next = beats.slice(i + 1).find(function(y){ return y.lapse || (y.film && !all); });
+    var most = all ? x.film * rolls.speed : rolls.most, km = Math.min(x.km + most, b, next ? next.km : b) - x.km;
+    if(km < rolls.least && !all){ return null; }
+    var secs = all ? x.film : Math.max(rolls.secs, km / rolls.speed);
+    return {beat:x, to:x.km + km, perKm:secs / km};
+  }
+
+  beats.forEach(function(x, i){
+    rideTo(x.km);
+    starts[x.k] = t;
+    seen++;
+    if(roll){ return; }
+    roll = rollFrom(x, i);
+    if(roll){ return; }
+    // Videos shot close together: the last one plays, the others go by like photos.
+    var another = x.film && beats.slice(i + 1).some(function(y){ return y.film && y.km - x.km < rolls.least; });
+    add(at, another ? perPhoto : x.secs || perPhoto);
+  });
+  rideTo(b);
 
   return {
-    secs:(b - a) * perKm + pauses(beats),
-    when:when,
-    start:function(k){
-      var i = beats.findIndex(function(x){ return x.k === k; });
-      return (beats[i].km - a) * perKm + pauses(beats.slice(0, i));
+    secs:t,
+    start:function(k){ return starts[k]; },
+    when:function(km){
+      var p = pieces.find(function(x){ return x.to >= km; });
+      return p ? p.t + (p.to > p.from ? p.secs * Math.max(0, km - p.from) / (p.to - p.from) : 0) : t;
     },
-    at:function(t){
-      var paused = 0;
-      for(var i = 0; i < beats.length; i++){
-        var reach = (beats[i].km - a) * perKm + paused, stop = pause(beats[i]);
-        if(t < reach){ break; }
-        if(t < reach + stop){ return {km:beats[i].km, seen:before + i + 1, film:filmed(beats[i]) ? beats[i] : null}; }
-        paused += stop;
-      }
-      return {km:Math.min(b, a + (t - paused) / perKm), seen:before + i};
+    at:function(now){
+      var p = pieces.find(function(x){ return now < x.t + x.secs; }) || pieces[pieces.length - 1];
+      return {km:p.from + (p.to - p.from) * Math.min(1, p.secs ? (now - p.t) / p.secs : 1), seen:p.seen, film:p.film};
     }
   };
 }
@@ -168,6 +163,8 @@ function arc(a, b){
 TRIP.transfers.forEach(function(t){
   var day = TRIP.days.find(function(d){ return d.date === t.date; });
   t.i = t.show = day.i;
+  // One in the middle of a ride shows from there on: rides ask for i + 0.5 before it, i + 1 after.
+  if(t.when === 'during'){ t.show = day.i + .5; t.km = day.at[day.cuts[0]]; }
   if(t.when === 'after'){
     t.show = day.i + 1;
     t.line = day.line.slice().reverse().concat(day.line);
@@ -183,6 +180,12 @@ TRIP.transfers.forEach(function(t){
 });
 
 function transfers(i, when){ return TRIP.transfers.filter(function(t){ return t.i === i && (!when || t.when === when); }); }
+
+// Transfers to list with a ride: one taken that evening belongs to it, not to the next ride.
+function notes(i){
+  function evening(t){ return t.when === 'before' && t.since === TRIP.days[t.i - 1].date; }
+  return transfers(i).filter(function(t){ return !evening(t); }).concat(transfers(i + 1).filter(evening));
+}
 
 function dayN(date){ return Math.round((Date.parse(date) - first) / DAY_MS) + 1; }
 
@@ -205,6 +208,9 @@ function marked(p){ return !!(p[4] && p[4].mark); }
 // Photos of a ride taken up to the end of day n.
 function until(day, n){ return day.beats.filter(function(x){ return x.n <= n; }).length; }
 
+// What Wil wrote on a day off, if anything: {n, date, title, text}.
+function rest(n){ return TRIP.rests.find(function(r){ return r.n === n; }); }
+
 // Country at a distance into a day, and how many so far.
 function land(day, dist){ return day.lands.filter(function(l){ return l[0] <= dist; }).pop()[1]; }
 function landCount(day, dist){
@@ -220,7 +226,7 @@ var mark = findMark();
 // A ride runs from km `a` to km `b`: a quote can stop it on the way.
 var acts = [], clock = 0;
 function act(a){ a.t = clock; clock += a.secs; acts.push(a); }
-act({type:'start', i:0, n:1, secs:START});     // fly in to Sofia while its tiles load
+act({type:'start', i:0, n:1, secs:START});     // fly from the whole route to Sofia
 TRIP.days.forEach(function(day, i){
   var before = i ? TRIP.days[i - 1].n : 0;
   var errand = i ? transfers(i - 1, 'after')[0] : null;
@@ -228,23 +234,33 @@ TRIP.days.forEach(function(day, i){
   var flying = transfers(i, 'before').some(function(t){ return t.mode === 'flight'; });
   var lastShot = i ? Math.max.apply(null, TRIP.days[i - 1].beats.map(function(x){ return x.n; }).concat(0)) : 0;
   var since = transfers(i, 'before').reduce(function(s, t){ return t.since ? dayN(t.since) : s; }, day.n);
-  for(var n = before + 1; n < since; n++){
+  // A transfer on the evening of the last ride comes before the days off.
+  var evening = i > 0 && since === before;
+  function travel(n, last){
+    transfers(i, 'before').forEach(function(t){ act({type:'move', i:i, n:n, last:last, evening:evening, move:t, secs:MOVE[t.mode]}); });
+  }
+  if(evening){ travel(before, before); }
+  for(var n = before + 1; n < (evening ? day.n : since); n++){
     if(errand && n === before + 1){ act({type:'move', i:i - 1, n:n, move:errand, secs:MOVE.errand}); continue; }
     // A day off with photos stops for them.
     var ridden = TRIP.days[i - 1], shots = until(ridden, n) - until(ridden, n - 1);
-    act({type:'rest', i:i - 1, n:n, secs:ridden.beats.reduce(function(t, x){ return x.n === n ? t + (x.secs || PHOTO) : t; }, 0) || REST, shots:shots, mark:n === mark.n, far:flying && n > lastShot});
+    act({type:'rest', i:i - 1, n:n, secs:ridden.beats.reduce(function(t, x){ return x.n === n ? t + (x.secs || PHOTO) : t; }, 0) || (TRIP.rests.some(function(r){ return r.n === n; }) ? MOVE.journal : REST), shots:shots, moved:evening, mark:n === mark.n, far:flying && n > lastShot});
   }
-  transfers(i, 'before').forEach(function(t){ act({type:'move', i:i, n:since, last:day.n, move:t, secs:MOVE[t.mode]}); });
+  if(!evening){ travel(since, day.n); }
 
   var stop = day.quoteKm === null ? day.km : day.quoteKm;
   function go(a, b){
     if(b <= a){ return; }
-    var p = pace(day, a, b, Math.max(RIDE_MIN / (b - a), SEC_PER_100KM / 100), PHOTO, LEAD);
+    var p = pace(day, a, b, Math.max((i ? RIDE_MIN : FIRST_RIDE) / (b - a), SEC_PER_100KM / 100), PHOTO, TOUR_ROLL);
     act({type:'ride', i:i, n:day.n, a:a, b:b, secs:p.secs, pace:p});
   }
-  go(0, stop);
-  if(day.quote){ act({type:'hold', i:i, n:day.n, a:stop, b:stop, secs:HOLD}); }
-  go(stop, day.km);
+  // The ride stops for its quote, and for a train or ferry on the way.
+  var stops = transfers(i, 'during').map(function(t){ return {km:t.km, act:{type:'move', i:i, n:day.n, move:t, secs:MOVE[t.mode]}}; });
+  if(day.quote){ stops.push({km:stop, act:{type:'hold', i:i, n:day.n, a:stop, b:stop, secs:HOLD}}); }
+  // Day 1 sets off with its Sofia photos already shown.
+  var from = i ? 0 : AFTER_START;
+  stops.sort(function(a, b){ return a.km - b.km; }).forEach(function(s){ go(from, s.km); act(s.act); from = s.km; });
+  go(from, day.km);
 });
 act({type:'finale', i:TRIP.days.length - 1, n:TRIP.length, secs:FINALE});     // pull out to the whole route
 
@@ -259,12 +275,27 @@ function totals(days){
 }
 
 function dateOf(n){
-  return new Date(first + (n - 1) * DAY_MS).toLocaleDateString('en-US', {timeZone:'UTC', weekday:'short', month:'long', day:'numeric'});
+  return new Date(first + (n - 1) * DAY_MS).toLocaleDateString('en-US', {timeZone:'UTC', weekday:'short', month:'short', day:'numeric', year:'numeric'});
 }
 
-return {days:TRIP.days, length:TRIP.length, moves:TRIP.transfers, acts:acts, secs:clock, LEGS:LEGS, MODES:MODES, EVEREST_M:EVEREST_M,
-  mark:mark, night:night, until:until, land:land, landCount:landCount, middle:function(){ return arc(TRIP.days[0].line[0], TRIP.days[TRIP.days.length - 1].line[0])[60]; },
-  pace:pace, filmKm:filmKm, ALL:ALL, spot:spot, pieces:pieces, transfers:transfers, totals:totals, dateOf:dateOf,
+// A hill's angle when the terrain is drawn `times` as tall, and the pitch that looks over it.
+var PLANNED = 3, CLEAR = 2, STEEPEST = 20;
+function taller(hill, times){ return Math.atan(Math.tan(hill * DEG) * times / PLANNED) / DEG; }
+function tilt(hill, times, most){ return Math.max(STEEPEST, Math.min(most, 90 - taller(hill, times) - CLEAR)); }
+
+// Camera at a distance into a day, from views.js: {bearing, hill: degrees, at 3x height}. name: 'tour' or 'ride'.
+var VIEW_KM = {tour:5, ride:1};
+function camera(day, dist, name){
+  return mixView(VIEWS[day.date][name], dist / VIEW_KM[name]);
+}
+function mixView(list, at){
+  var x = Math.max(0, Math.min(list.length - 1, at));
+  var a = list[Math.floor(x)], b = list[Math.ceil(x)], f = x - Math.floor(x), swing = (b[0] - a[0] + 540) % 360 - 180;
+  return {bearing:a[0] + swing * f, hill:a[1] + (b[1] - a[1]) * f};
+}
+return {taller:taller, tilt:tilt, camera:camera, days:TRIP.days, length:TRIP.length, moves:TRIP.transfers, acts:acts, secs:clock, LEGS:LEGS, MODES:MODES, EVEREST_M:EVEREST_M,
+  rest:rest, rests:TRIP.rests, mark:mark, night:night, until:until, land:land, landCount:landCount, middle:function(){ return arc(TRIP.days[0].line[0], TRIP.days[TRIP.days.length - 1].line[0])[60]; },
+  pace:pace, RIDE_ROLL:RIDE_ROLL, spot:spot, pieces:pieces, transfers:transfers, notes:notes, totals:totals, dateOf:dateOf,
   leg:function(k){ return TRIP.days.filter(function(d){ return d.leg === k; }); },
   byN:function(n){ return TRIP.days.find(function(d){ return d.n === n; }); }};
 })();

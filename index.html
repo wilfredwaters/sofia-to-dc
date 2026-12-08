@@ -12,9 +12,11 @@
 <div id="map"></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 <div id="sheet">
+  <aside id="feed" aria-label="Photos and videos, newest first"><h2 id="feedday" hidden></h2><p class="note">Photos and videos show up here as the ride passes them, newest first.</p><div id="past"></div></aside>
   <section id="strip" aria-label="Timeline">
     <div id="controls">
       <button id="play" type="button">▶ Play</button>
+      <button id="restart" type="button" title="Start again from Sofia" aria-label="Restart from Sofia">↺ Restart</button>
       <button id="tour" type="button" hidden>Back to the whole trip</button>
       <label>Show <select id="metric"></select></label>
       <span id="tip"></span>
@@ -22,13 +24,14 @@
     <canvas id="chart" tabindex="0" role="slider" aria-label="Day of the trip. Left and right arrows change the day."></canvas>
   </section>
   <aside id="panel">
-    <nav id="tabs">
+    <div id="head"><div id="frame"></div><button id="framegrab" type="button" aria-label="Drag to change the height of the overview. Up and down arrows also work."><span></span></button><nav id="tabs">
       <button type="button" data-tab="day" aria-pressed="true">Day</button>
+      <button type="button" data-tab="feed" class="phone" aria-pressed="false">Photos</button>
       <button type="button" data-tab="trends" aria-pressed="false">Trends</button>
       <button type="button" data-tab="layers" aria-pressed="false">Layers</button>
       <button type="button" data-tab="about" aria-pressed="false">About</button>
-    </nav>
-    <div id="day" class="tab"></div>
+    </nav></div>
+    <div id="day" class="tab"><div id="daytext"></div><div id="dayinfo"><div class="stats"></div><div class="elev"></div></div><div class="photos"></div></div>
     <div id="trends" class="tab" hidden></div>
     <div id="layers" class="tab" hidden>
       <div class="lay"><label><input type="checkbox" data-layer="route" checked> Route ridden</label><div class="cats" data-of="route"></div></div>
@@ -38,15 +41,14 @@
         <p class="note">Round dot: photo. Square: 360° photo or video. Hollow: approximate spot.</p></div>
       <div class="lay"><label><input type="checkbox" data-layer="towns" checked> Overnight stops</label></div>
       <div class="lay"><label><input type="checkbox" data-layer="terrain" checked> 3D terrain</label>
-        <div class="cats"><label>Height <input id="height" type="range" min="1" max="5" step="0.5" value="3"> <span id="times">3×</span></label>
-        <p class="note">Height is ground elevation, stretched by this factor so the climbs stand out. 1× is true scale.</p></div></div>
+        <p class="note">Height is ground elevation, at true scale to start with. The mountain button on the map stretches it up to five times, so the climbs stand out.</p></div>
       <div class="lay"><label>Background <select id="base"><option value="sat">Satellite</option><option value="plain">Street map</option></select></label></div>
       <div class="lay"><label>World <select id="shape"><option value="globe">Globe</option><option value="mercator">Flat map</option></select></label></div>
     </div>
     <div id="about" class="tab" hidden>
       <h2>About this ride</h2>
       <p>I worked in Kuwait, then in Qatar. Significant moral injuries built up there. Afterwards I rode a bike from Sofia to London, then from the top of Newfoundland to Washington DC.</p>
-      <p>The reports are the ones I posted on Strava during the ride in 2018. I cut some passages about other people and politics.</p>
+      <p>I wrote the reports during the ride in 2018. Up to June 12 most come from my travel blog, including the days off. The rest are from Strava. I cut some passages about other people and politics.</p>
       <h2>What the numbers are</h2>
       <ul>
         <li>Distance, climbing and time come from my phone's GPS, through Strava. Climbing from GPS is approximate.</li>
@@ -55,7 +57,7 @@
         <li>About 80 km on other days was ridden but not recorded, so it isn't in the totals. The map shows the gaps.</li>
         <li>Days are counted from May 20, 2018. The numbers in my report titles differ in places because the plan changed on the way.</li>
         <li>Strava strips the location from photos. 71 are placed by the time they were taken, 96 by what they show. The other 353 are spread along that day's route in album order, so their spots are approximate.</li>
-        <li>The 360° photos and videos come from a Ricoh Theta V I bought in Vienna. They are placed by the time they were taken. On August 6, 9 and 19 it took a photo about every minute. Videos are cut to 30 seconds. In 20 of them the map follows my GPS track second by second.</li>
+        <li>The 360° photos and videos come from a Ricoh Theta V I bought in Vienna. They are placed by the time they were taken. On August 6, 9 and 19 it took a photo about every minute. Videos are cut to 30 seconds. The map rides on while they play, so it soon passes the place where they were filmed.</li>
         <li>The first and last 300 m of each day are cut from the map.</li>
       </ul>
       <h2>Credits</h2>
@@ -64,15 +66,19 @@
     </div>
   </aside>
 </div>
-<dialog id="box" aria-label="Photo"><img alt=""><canvas hidden></canvas><video loop playsinline controls hidden></video><p></p><button type="button" class="sound" hidden></button><button type="button" class="run" hidden>▶ Play time-lapse</button><button type="button" data-go="-1" aria-label="Previous photo">‹</button><button type="button" data-go="1" aria-label="Next photo">›</button><button type="button" data-go="0" aria-label="Close">×</button></dialog>
+<dialog id="box" aria-label="Photo"><img alt=""><canvas hidden></canvas><video loop playsinline controls hidden></video><p></p><div class="tools"><button type="button" class="planet" hidden></button><button type="button" class="sound" hidden></button><button type="button" class="run" hidden>▶ Play time-lapse</button></div><button type="button" data-go="-1" aria-label="Previous photo">‹</button><button type="button" data-go="1" aria-label="Next photo">›</button><button type="button" data-go="0" aria-label="Close">×</button></dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="terrain.js"></script>
 <script src="dock.js"></script>
 <script src="data.js"></script>
+<script src="views.js"></script>
 <script src="trip.js"></script>
 <script src="map.js"></script>
 <script src="float.js"></script>
+<script src="labels.js"></script>
 <script src="mini.js"></script>
 <script src="sphere.js"></script>
+<script src="feed.js"></script>
 <script src="charts.js"></script>
 <script src="app.js"></script>
 <script src="grab.js"></script>

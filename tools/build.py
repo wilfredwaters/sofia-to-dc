@@ -33,8 +33,6 @@ FIRST, LAST = date(2018, 5, 20), date(2018, 8, 19)
 PLACEHOLDER = 'activities/1712344550.gpx.gz'
 
 STEP_KM = 0.2          # spacing of the points kept
-FINE_KM = 0.01         # the same where a video follows the rider
-FINE_SEC = 30          # kept fine this long before and after it
 BREAK_KM = 4.6         # a longer jump is a transfer or a dead recording
 STRAY_POINTS = 5       # a piece this short beside a jump is a GPS error
 TRIM_KM = 0.3          # cut from both ends of a day: hides where Wil slept
@@ -54,6 +52,17 @@ TIME = re.compile(r'<time>([^<]+)')
 def read_csv(path):
     with open(ROOT / 'data' / path, encoding='utf-8') as f:
         return list(csv.DictReader(f))
+
+
+def read_journal():
+    """{date: (title, text)} from data/journal/*.md, Wil's travel blog. On a riding
+    day it replaces the Strava report."""
+    out = {}
+    for path in sorted((ROOT / 'data' / 'journal').glob('*.md')):
+        title, text = path.read_text(encoding='utf-8').split('\n', 1)
+        out[path.stem] = (title.lstrip('# ').strip(), text.strip())
+
+    return out
 
 
 def km(a, b):
@@ -103,23 +112,15 @@ def trim(points):
     return points
 
 
-def films(day):
-    """(start, seconds) of the videos shot while riding on a date."""
-    rows = [m for m in read_csv('media.csv') if m['moving'] and m['date'] == day.isoformat()]
-
-    return [(datetime.fromisoformat(m['utc'].replace('Z', '+00:00')).timestamp(), int(m['secs'])) for m in rows]
-
-
-def thin(points, fine):
-    """One (lat, lon, ele, km/h) about every STEP_KM, closer during `fine` films."""
+def thin(points):
+    """One (lat, lon, ele, km/h) about every STEP_KM."""
     out, dist, moving = [(*points[0][:3], 0)], 0.0, 0.0
     for a, b in zip(points, points[1:]):
         d, dt = km(a, b), b[3] - a[3]
         dist += d
         if dt > 0 and d * 1000 / dt > MOVING_MS:
             moving += dt
-        near = any(t - FINE_SEC <= b[3] <= t + secs + FINE_SEC for t, secs in fine)
-        if dist < (FINE_KM if near else STEP_KM):
+        if dist < STEP_KM:
             continue
         out.append((*b[:3], dist / moving * 3600 if moving else 0))
         dist = moving = 0.0
@@ -204,7 +205,7 @@ def place_photos(codes, points, length):
 def add_media(days):
     """Append data/media.csv (made by tools/media.py) to each ride's photos.
     One taken on a day off goes with the ride before it and carries its own day
-    number `n`. `mark`: the moment of the trip. `path`: see below. `lapse`: one of a series taken every minute."""
+    number `n`. `mark`: the moment of the trip. `film`: shot while riding. `lapse`: one of a series taken every minute."""
     for m in read_csv('media.csv'):
         day, points = next((d, p) for d, p in reversed(days) if d['date'] <= m['date'])
         when = datetime.fromisoformat(m['utc'].replace('Z', '+00:00')).timestamp()
@@ -214,16 +215,21 @@ def add_media(days):
         if m['lapse']:
             extra['lapse'] = 1
         if m['moving']:
-            # Where the rider is at each second of the video.
-            at = [min(points, key=lambda p: abs(p[3] - when - s)) for s in range(int(m['secs']) + 1)]
-            extra['path'] = [[round(p[1], 5), round(p[0], 5)] for p in at]
+            extra['film'] = 1
+            extra['secs'] = int(m['secs'])
         if m['mark']:
             extra['mark'] = m['mark']
         riding = day['date'] == m['date']
         if not riding:
             extra['n'] = (date.fromisoformat(m['date']) - FIRST).days + 1
-        dist = km_at(points, lambda p: abs(p[3] - when)) if riding else day['km']
-        day['photos'].append([f"{m['code']}.jpg", m['caption'], round(min(day['km'], dist), 1), '', extra])
+        dist, place = km_at(points, lambda p: abs(p[3] - when)) if riding else day['km'], ''
+        # A picture without a clock: `at` is its km, or the 'lat lon' it shows.
+        if m['at'] and ' ' in m['at']:
+            spot = tuple(map(float, m['at'].split()))
+            dist = km_at(points, lambda p: km(p, spot))
+        elif m['at']:
+            dist, place = float(m['at']), None
+        day['photos'].append([f"{m['code']}.jpg", m['caption'], round(min(day['km'], dist), 1), place, extra])
 
 
 def save_photos(zf, names, day):
@@ -275,9 +281,9 @@ def cut(text, day, cuts):
     return text.strip()
 
 
-def build_day(zf, row, info, captions, cuts):
+def build_day(zf, row, info, captions, cuts, journal):
     day = date.fromisoformat(info['date'])
-    text = cut(row[TEXT], day, cuts)
+    text = journal[info['date']][1] if info['date'] in journal else cut(row[TEXT], day, cuts)
     assert info['quote'] in text, f'quote not in the report of {day}'
 
     points = read_track(zf, row[FILE])
@@ -289,6 +295,8 @@ def build_day(zf, row, info, captions, cuts):
     length = round(float(row[METERS]) / 1000, 1)
     spots = place_photos([f[:-4] for f, _ in photos], points, length)
 
+    own = {c['photo']: c['caption'] for c in read_csv('captions.csv')}
+
     record = {
         'n': (day - FIRST).days + 1, 'date': info['date'], 'title': row[NAME].strip(), 'text': text,
         'from': info['from'], 'to': info['to'],
@@ -299,11 +307,12 @@ def build_day(zf, row, info, captions, cuts):
         'hours': round(float(row[MOVING]) / 3600, 2) if timed else None,
         'out': round(float(row[ELAPSED]) / 3600, 2) if timed else None,
         'watts': round(float(row[WATTS])) if timed else None, 'kcal': round(float(row[KCAL])) if timed else None,
-        'lead': f"{day:%m%d}-{info['photo']}.jpg" if info['photo'] else '',
+        # a photo of the day, or one from another day as 0605-01
+        'lead': f"{info['photo'] if '-' in info['photo'] else format(day, '%m%d-') + info['photo']}.jpg" if info['photo'] else '',
         # file, caption, km, place: '' from the exact time, None approximate.
         # add_media() adds a fifth item: {time, kind, lapse, n}
-        'photos': [[f, captions.get(name, ''), *spot] for (f, name), spot in zip(photos, spots)],
-        'track': pack([thin(p, films(day)) for p in pieces]),
+        'photos': [[f, own.get(f[:-4]) or captions.get(name, ''), *spot] for (f, name), spot in zip(photos, spots)],
+        'track': pack([thin(p) for p in pieces]),
     }
 
     return record, points
@@ -320,12 +329,15 @@ def main():
         # Kept beside the export, because it quotes what it removes.
         cuts = read_csv(Path(sys.argv[1]).resolve().parent / 'report_cuts.csv')
         captions = dict(r[:2] for r in csv.reader(io.StringIO(zf.read('media.csv').decode())))
-        days = [build_day(zf, rides[date.fromisoformat(i['date'])], i, captions, cuts) for i in infos]
+        journal = read_journal()
+        days = [build_day(zf, rides[date.fromisoformat(i['date'])], i, captions, cuts, journal) for i in infos]
 
     add_media(days)
     days = [d for d, _ in days]
 
-    data = {'first': FIRST.isoformat(), 'length': (LAST - FIRST + timedelta(1)).days,
+    ridden = {d['date'] for d in days}
+    rests = [{'n': (date.fromisoformat(d) - FIRST).days + 1, 'date': d, 'title': t, 'text': x} for d, (t, x) in journal.items() if d not in ridden]
+    data = {'rests': rests, 'first': FIRST.isoformat(), 'length': (LAST - FIRST + timedelta(1)).days,
             'days': days, 'transfers': read_csv('transfers.csv'), 'nights': read_csv('nights.csv')}
     out = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     (ROOT / 'data.js').write_text(f'var TRIP = {out};\n', encoding='utf-8')

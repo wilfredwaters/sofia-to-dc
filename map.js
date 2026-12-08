@@ -3,7 +3,7 @@
 //   view.ready(fn)            runs once the layers exist
 //   view.route(day, spot)     draw the days before this one, and it up to a spot
 //   view.moves(i, live, f)    transfers before ride i, plus a share f of `live`
-//   view.rider(p, text, color)
+//   view.rider(p, text, color, vehicle, next)   vehicle: 'train', 'bus' or none; it faces the point `next`
 //   view.aim(target, dt)      glide the camera: {center, zoom, pitch, bearing, turn}
 //   view.photos(day, seen)    a dot where each of the first `seen` photos was taken
 //   view.onPhoto(fn)          fn(day, k) when a pinned photo is pressed
@@ -17,6 +17,7 @@ var view = (function(){
 var TERRAIN_ZOOM = 6, GLIDE = 3.2, NO_DAY = -1;
 var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 var LAYERS = {route:['done', 'now', 'unrecorded'], moves:['moves', 'live'], ahead:['ahead'], towns:['towns', 'town-dots']};
+var SOFIA = [23.322, 42.697], DC = [-77.037, 38.9];            // where it starts and ends
 var EMPTY = {type:'FeatureCollection', features:[]};
 
 function raster(url, credit, max){ return {type:'raster', tiles:[url], tileSize:256, maxzoom:max, attribution:credit}; }
@@ -34,7 +35,7 @@ var dashes = {'line-color':modeColor, 'line-width':3, 'line-dasharray':[2, 1.5],
   'line-offset':['match', ['get', 'mode'], 'errand', 6, 0]};
 
 var map = new maplibregl.Map({
-  container:'map', pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), center:[-25, 45], zoom:1.9, maxPitch:78, attributionControl:{compact:true},
+  container:'map', pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), center:Trip.middle(), zoom:1.9, maxPitch:78, attributionControl:{compact:true},
   style:{
     version:8,
     projection:{type:'globe'},
@@ -42,16 +43,18 @@ var map = new maplibregl.Map({
     sky:{'sky-color':'#5b9bd5', 'horizon-color':'#dfe9f2', 'fog-color':'#cfdde8', 'sky-horizon-blend':.6, 'horizon-fog-blend':.6, 'fog-ground-blend':.8,
       'atmosphere-blend':['interpolate', ['linear'], ['zoom'], 0, 1, 5, .6, 7, 0]},
     sources:{
-      sat:raster(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', 'Imagery: Esri, Maxar, Earthstar Geographics', 17),
+      sat:raster(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false', 'Imagery: Esri, Maxar, Earthstar Geographics', 19),
       names:raster(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', '', 13),
       plain:raster('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', '© OpenStreetMap contributors © CARTO', 19),
-      dem:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:13, attribution:'Terrain: Mapzen, AWS'},
-      shade:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:13},
+      dem:{type:'raster-dem', tiles:['dem://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:13, attribution:'Terrain: Mapzen, AWS'},
+      shade:{type:'raster-dem', tiles:['dem://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:13},
       route:points(Trip.days.map(function(d){ return feature('MultiLineString', Trip.pieces(d, d.line.length - 1), {i:d.i, leg:d.leg}); })),
       moves:points(Trip.moves.map(function(t){ return feature('LineString', t.line, {i:t.show, mode:t.mode}); })),
       mark:points([feature('Point', Trip.mark.p, {name:Trip.mark.text})]),
+      ends:points([feature('Point', SOFIA, {name:'Sofia', color:Trip.LEGS[0].color}), feature('Point', DC, {name:'DC', color:Trip.LEGS[2].color})]),
       towns:points(Trip.days.map(function(d){ return {d:d, night:Trip.night(d.n)}; }).filter(function(x){ return x.night.p; })
-        .map(function(x){ return feature('Point', x.night.p, {i:x.d.i, leg:x.d.leg, name:x.night.name}); })),
+        .map(function(x){ return feature('Point', x.night.p, {i:x.d.i, leg:x.d.leg, name:x.night.name}); })
+        .concat(feature('Point', SOFIA, {i:0, leg:0, name:'Sofia'}))),
       now:{type:'geojson', data:EMPTY},
       live:{type:'geojson', data:EMPTY}
     },
@@ -68,6 +71,11 @@ var map = new maplibregl.Map({
       {id:'now', type:'line', source:'now', layout:round, paint:{'line-color':legColor, 'line-width':width}},
       // Day 1 is a placeholder route, so it reads as dashed.
       {id:'unrecorded', type:'line', source:'route', filter:['==', ['get', 'i'], 0], paint:{'line-color':'#14161a', 'line-width':2, 'line-dasharray':[2, 2]}},
+      // From far out, only the two ends of the trip are named.
+      {id:'end-dots', type:'circle', source:'ends', maxzoom:6, paint:{'circle-radius':6, 'circle-color':'#fff', 'circle-stroke-width':3, 'circle-stroke-color':['get', 'color']}},
+      {id:'ends', type:'symbol', source:'ends', maxzoom:6,
+        layout:{'text-field':['get', 'name'], 'text-font':['Noto Sans Bold'], 'text-size':17, 'text-offset':[0, .7], 'text-anchor':'top', 'text-allow-overlap':true},
+        paint:{'text-color':'#fff', 'text-halo-color':'#000', 'text-halo-width':2}},
       {id:'town-dots', type:'circle', source:'towns', minzoom:5, filter:none, paint:{'circle-radius':4, 'circle-color':'#fff', 'circle-stroke-width':2, 'circle-stroke-color':legColor}},
       {id:'towns', type:'symbol', source:'towns', minzoom:6, filter:none,
         layout:{'text-field':['get', 'name'], 'text-font':['Noto Sans Bold'], 'text-size':13, 'text-offset':[0, .8], 'text-anchor':'top'},
@@ -107,10 +115,10 @@ map.once('load', function(){
 });
 var markOn = false;
 
-// North up sits in the same stack. app.js handles the press.
+// Terrain height and North up sit in the same stack. app.js handles the presses.
 var northBox = document.createElement('div');
 northBox.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-northBox.innerHTML = '<button id="north" type="button" title="North up" aria-label="North up" aria-pressed="false">'
+northBox.innerHTML = '<button id="relief" type="button" title="Terrain height 1×. Press to change" aria-label="Terrain height 1×. Press to change"><svg viewBox="0 0 20 10" width="18" height="9" aria-hidden="true"><path d="M0 10l6-8 4 5 3-4 7 7z"/></svg><b>1×</b></button><button id="north" type="button" title="North up" aria-label="North up" aria-pressed="false">'
   + '<svg viewBox="0 0 20 24" width="17" height="21" aria-hidden="true"><path d="M10 0l5 9h-10z"/><text x="10" y="22.5" text-anchor="middle">N</text></svg></button>';
 map.addControl({onAdd:function(){ return northBox; }, onRemove:function(){ northBox.remove(); }}, 'bottom-right');
 
@@ -119,12 +127,30 @@ map.once('load', function(){ map.getContainer().querySelector('.maplibregl-ctrl-
 
 var el = document.createElement('div');
 el.className = 'rider';
-el.innerHTML = '<i></i><span></span>';
-var riderAt = null;
+el.innerHTML = '<i></i><div class="vehicle"></div><span></span>';
+var riderAt = null, facing = null, vehicleNow = null;
+
+// Side views, heading right.
+var WHEELS = '<g fill="#14161a" stroke="#fff" stroke-width="1">';
+var VEHICLES = {
+  train:'<svg viewBox="0 0 92 22" width="92" height="22"><g stroke="#fff" stroke-width="1.2"><path d="M62 3h17q8 0 11 13h-28z" fill="#d7263d"/><path d="M32 3h28v13h-28zM2 3h28v13h-28z" fill="#2f6fb5"/></g>'
+    + '<path d="M78 6h4l3 5h-7zM66 6h8v5h-8zM35 6h6v5h-6zM43 6h6v5h-6zM51 6h6v5h-6zM5 6h6v5h-6zM13 6h6v5h-6zM21 6h6v5h-6z" fill="#dff1ff"/>' + WHEELS
+    + '<circle cx="9" cy="18" r="3"/><circle cx="24" cy="18" r="3"/><circle cx="38" cy="18" r="3"/><circle cx="54" cy="18" r="3"/><circle cx="68" cy="18" r="3"/><circle cx="82" cy="18" r="3"/></g></svg>',
+  bus:'<svg viewBox="0 0 52 26" width="52" height="26"><path d="M5 2h38q5 0 6 9v10h-47v-15q0-4 3-4z" fill="#ff6a5c" stroke="#fff" stroke-width="1.2"/>'
+    + '<path d="M40 6h4q2 0 3 7h-7zM6 6h7v6h-7zM15 6h7v6h-7zM24 6h7v6h-7zM33 6h5v6h-5z" fill="#dff1ff"/>' + WHEELS + '<circle cx="13" cy="21" r="4"/><circle cx="39" cy="21" r="4"/></g></svg>'
+};
+
+// Turns the vehicle along its line as drawn, and keeps its wheels down.
+function turnVehicle(r){
+  if(!vehicleNow || !facing){ return; }
+  var q = map.project(facing), dx = q.x - r.x, dy = q.y - r.y;
+  if(Math.hypot(dx, dy) < 1){ return; }
+  el.children[1].style.transform = 'translate(-50%,-50%) rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(1) + 'deg) scaleY(' + (dx < 0 ? -1 : 1) + ')';
+}
 
 var day = NO_DAY, moved = NO_DAY;          // what the filters show now
 var keep = {route:null, moves:null};       // categories shown; null: all
-var terrainOn = true, times = 3, drawnTimes = 0;
+var terrainOn = true, times = 1, drawnTimes = 0;
 var northUp = false, onTurn = function(){};
 var following = true, onFree = function(){};
 
@@ -243,7 +269,7 @@ function pin(d, j){
 // Placed after each render: before it, the terrain height is a frame old and
 // things float above the route.
 function placePins(){
-  if(riderAt){ var r = map.project(riderAt); el.style.transform = 'translate(' + r.x.toFixed(1) + 'px,' + r.y.toFixed(1) + 'px) translate(-50%,-50%)'; }
+  if(riderAt){ var r = map.project(riderAt); el.style.transform = 'translate(' + r.x.toFixed(1) + 'px,' + r.y.toFixed(1) + 'px) translate(-50%,-50%)'; turnVehicle(r); }
   pins.forEach(function(m){
     var at = map.project(m.p);
     m.el.style.transform = 'translate(' + Math.round(at.x + m.x) + 'px,' + Math.round(at.y + m.y) + 'px) translate(-50%,-50%)';
@@ -269,6 +295,7 @@ function photos(d, seen){
 
 // Pixels from the middle of the route to its ends at zoom 0 on the globe,
 // and the share of the map's half width they may fill.
+var WORLD_M = 78271.5, FIT_SHARE = .72, FIT_PITCH = 40;       // meters a pixel at zoom 0
 var REACH_PX = 74, FILL = .84;
 function whole(){
   var c = map.getContainer(), half = Math.min(c.offsetWidth, c.offsetHeight * 1.7) / 2;
@@ -277,6 +304,14 @@ function whole(){
 
 return {
   whole:whole,
+  // Camera that fits a line of [lon, lat] across the map.
+  fit:function(line, bearing){
+    var xs = line.map(function(p){ return p[0]; }), ys = line.map(function(p){ return p[1]; });
+    var w = Math.min.apply(null, xs), e = Math.max.apply(null, xs), s = Math.min.apply(null, ys), n = Math.max.apply(null, ys), c = map.getContainer();
+    var lat = (s + n) / 2, km = Math.hypot((e - w) * Math.cos(lat * Math.PI / 180), n - s) * 111.2;
+    var room = Math.min(c.offsetWidth, c.offsetHeight) * FIT_SHARE;
+    return {center:[(w + e) / 2, lat], zoom:Math.log2(WORLD_M * Math.cos(lat * Math.PI / 180) * room / (km * 1000)), pitch:FIT_PITCH, bearing:bearing};
+  },
   photos:photos,
   mark:function(on){
     if(on === markOn){ return; }
@@ -311,8 +346,14 @@ return {
     if(moved !== upTo){ moved = upTo; filters(); }
     send('live', live ? feature('LineString', live.line.slice(0, Math.max(2, Math.ceil(live.line.length * share))), {mode:live.mode}) : EMPTY);
   },
-  rider:function(p, text, color){
+  rider:function(p, text, color, vehicle, next){
     riderAt = p;
+    facing = next;
+    if(vehicleNow !== (vehicle || null)){
+      vehicleNow = vehicle || null;
+      el.children[1].innerHTML = VEHICLES[vehicle] || '';
+      el.classList.toggle('driving', !!vehicle);
+    }
     if(!el.parentNode){ pinLayer.appendChild(el); }
     el.lastChild.textContent = text;
     el.style.setProperty('--leg', color);

@@ -15,7 +15,8 @@ var ATLAS = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json';
 var DEG = Math.PI / 180, HALF_WORLD = 2.7066, ANTARCTIC = -1.02;     // projected units
 var MARGIN = 0.1;                       // share of the panel outside the frame, each side
 var MOST = 25, LEAST = 0.3, STEP = 1.6, WHEEL = 0.002;               // zoom: 1 fits the route
-var CONE = 32 * DEG, CONE_PX = 26, THIN = 12;
+var CONE = 32 * DEG, CONE_PX = 26, THIN = 12, VISIT_THIN = 3, ROUGH = 4;
+var WORLD_LEAST = 16, WIDE_PX = 200;         // pixels of route a country needs to be named in the whole-trip frame; panel width for names
 
 var box = document.createElement('div');
 box.id = 'overview';
@@ -39,6 +40,18 @@ function bounds(points){
   return points.reduce(function(b, q){ return [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; }, [9, 9, -9, -9]);
 }
 function shape(points, color){ return {points:points, box:bounds(points), color:color}; }
+
+// The route in each country, in pieces: {name, points}.
+var NAMES = {'Macedonia':'North Macedonia', 'Bosnia and Herz.':'Bosnia and Herzegovina', 'United States of America':'United States'};
+var SHORT = {'Bosnia and Herzegovina':'Bosnia', 'North Macedonia':'N. Macedonia'};
+var visits = {};
+Trip.days.forEach(function(d){
+  d.line.forEach(function(p, k){
+    if(k % VISIT_THIN && k < d.line.length - 1){ return; }
+    var name = Trip.land(d, d.at[k]);
+    (visits[name] = visits[name] || []).push({p:project(p), i:d.i});
+  });
+});
 
 var lands = [];
 var route = Trip.days.map(function(d){
@@ -69,6 +82,8 @@ function decode(topo){
     (g.type === 'Polygon' ? [g.arcs] : g.arcs).forEach(function(polygon){
       var line = polygon[0].reduce(function(all, i){ return all.concat(i < 0 ? arcs[~i].slice().reverse() : arcs[i]); }, []);
       var ring = shape(unwrap(line).map(project));
+      ring.rough = ring.points.filter(function(q, k){ return k % ROUGH === 0; });       // enough to tell inside from outside
+      ring.name = NAMES[g.properties.name] || g.properties.name;
       if(ring.box[3] > ANTARCTIC){ lands.push(ring); }
     });
   });
@@ -141,21 +156,57 @@ function trace(g, s){
   });
 }
 
+// Is this pixel in that country?
+function inside(name, x, y){
+  var k = scale(), q = [at.x + (x - canvas.clientWidth / 2) / k, at.y - (y - canvas.clientHeight / 2) / k];
+  return lands.some(function(s){
+    if(s.name !== name || q[0] < s.box[0] || q[0] > s.box[2] || q[1] < s.box[1] || q[1] > s.box[3]){ return false; }
+    for(var hit = false, i = 0, j = s.rough.length - 1; i < s.rough.length; j = i++){
+      var a = s.rough[i], b = s.rough[j];
+      if((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]){ hit = !hit; }
+    }
+    return hit;
+  });
+}
+
+function around(q, up, down){ var p = px(q); return [p[0] - 18, p[1] - up, p[0] + 18, p[1] + down]; }
+function nameLands(g){
+  if(canvas.clientWidth < WIDE_PX || !lands.length){ return; }
+  var full = {};
+  countryLabels(g, {key:[canvas.clientWidth, canvas.clientHeight, at.x, at.y, at.zoom, frame].join(), w:canvas.clientWidth, h:canvas.clientHeight, least:frame === Mini.ALL ? WORLD_LEAST : 0,
+    taken:[around(start, 2, 20), around(end, 2, 20), around(project(Trip.mark.p), 16, 2)],
+    lands:Object.keys(visits).map(function(name){ full[SHORT[name] || name] = name; return {name:SHORT[name] || name, points:visits[name].map(function(v){ return px(v.p); })}; }),
+    inside:function(name, x, y){ return inside(full[name], x, y); }});
+}
+
 function paintBase(){
   var g = sized(base), W = canvas.clientWidth, H = canvas.clientHeight;
   function seen(s){ return px([s.box[2], 0])[0] > 0 && px([s.box[0], 0])[0] < W && px([0, s.box[1]])[1] > 0 && px([0, s.box[3]])[1] < H; }
-  g.fillStyle = '#6f757f';
+  g.fillStyle = '#525862';
   g.strokeStyle = '#23262d';
   g.lineWidth = .7;
   lands.filter(seen).forEach(function(s){ g.beginPath(); trace(g, s); g.fill(); g.stroke(); });
 
-  g.lineWidth = 2;
-  route.filter(seen).forEach(function(s){ g.strokeStyle = s.color; g.beginPath(); trace(g, s); g.stroke(); });
+  // The countries Wil rode through have white borders.
+  g.strokeStyle = '#fff';
+  g.lineWidth = .9;
+  lands.filter(function(s){ return visits[s.name] && seen(s); }).forEach(function(s){ g.beginPath(); trace(g, s); g.stroke(); });
+
+  // The route is the thickest line, on a dark edge so every color stands out.
+  g.lineCap = g.lineJoin = 'round';
+  [[6, '#0b0d11'], [3.5, null]].forEach(function(pen){
+    g.lineWidth = pen[0];
+    route.filter(seen).forEach(function(s){ g.strokeStyle = pen[1] || s.color; g.beginPath(); trace(g, s); g.stroke(); });
+  });
 
   g.font = '600 11px sans-serif';
+  g.strokeStyle = '#23262d';
+  g.lineWidth = 3.5;
   g.fillStyle = '#fff';
   g.textAlign = 'center';
-  [[start, 'Sofia'], [end, 'DC']].forEach(function(t){ var p = px(t[0]); g.fillText(t[1], p[0], p[1] + 17); });
+  [[start, 'Sofia'], [end, 'DC']].forEach(function(t){ var p = px(t[0]); g.strokeText(t[1], p[0], p[1] + 17); g.fillText(t[1], p[0], p[1] + 17); });
+  if(settled){ nameLands(g); }
+  g.textAlign = 'center';
   var met = px(project(Trip.mark.p));
   g.font = '700 15px sans-serif';
   g.strokeStyle = '#fff';
@@ -171,7 +222,7 @@ function paint(){
   var q = project(now.center), W = canvas.clientWidth, H = canvas.clientHeight;
   function out(){ var p = px(q); return p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H; }
   // Keep the dot in view: the frame's own middle first, else the dot's place.
-  if(follows && out()){ at.x = home.x; at.y = home.y; stale = true; }
+  if(follows && out() && (at.x !== home.x || at.y !== home.y)){ at.x = home.x; at.y = home.y; stale = true; }
   if(follows && out() && at.zoom > 1){ at.x = q[0]; at.y = q[1]; }
   var p = px(q);
   if(stale){ paintBase(); }
@@ -190,7 +241,15 @@ function paint(){
   g.fill();
   g.stroke();
 }
-function refresh(){ stale = true; paint(); }
+// Names take a while to place, so they wait until the map has come to rest.
+var REST_MS = 180, settled = false, resting = 0;
+function refresh(){
+  settled = false;
+  stale = true;
+  paint();
+  clearTimeout(resting);
+  resting = setTimeout(function(){ settled = true; stale = true; paint(); }, REST_MS);
+}
 
 // ---- Pan and zoom ----
 
@@ -220,7 +279,14 @@ box.querySelector('.bar').addEventListener('click', function(e){
 });
 
 floating(box, grip, parent, refresh);
-fetch(ATLAS).then(function(r){ return r.json(); }).then(function(topo){ decode(topo); refresh(); });
+new ResizeObserver(refresh).observe(canvas);
+// Works out the names of both legs ahead of time, so playback doesn't stop for them.
+function prepare(){
+  if(!canvas.clientWidth || !follows){ return; }
+  var now = frame, g = document.createElement('canvas').getContext('2d');
+  [Mini.EUROPE, Mini.AMERICA, now].forEach(function(name){ frame = name; home = middle(); at = {x:home.x, y:home.y, zoom:1}; nameLands(g); });
+}
+fetch(ATLAS).then(function(r){ return r.json(); }).then(function(topo){ decode(topo); refresh(); setTimeout(prepare, 2 * REST_MS); });
 return {frame:setFrame, draw:function(center, bearing){ now = {center:center, bearing:bearing}; paint(); }};
 }
 Mini.EUROPE = 'europe';

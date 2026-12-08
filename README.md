@@ -13,6 +13,10 @@ with the daily reports, photos, effort and trends.
 - `data/transfers.csv`: ferries, trains, flights, a lift, and unrecorded riding.
 - `data/photo_times.csv`, `data/photo_places.csv`: where photos were taken, when
   known. The rest are spread along the day.
+- `views.js`: where the camera stands so no hill hides the route. Rerun `tools/views.js`
+  after changing tracks, videos or cameras.
+- `data/journal/`: travel blog entries, one file a day. They replace the Strava report.
+  `data/captions.csv`: captions from the blog.
 - `data/photos_skip.csv`: photos left out.
 - `data/media.csv`: 360 photos, videos and others from Google Photos. `tools/media.py`
   and `tools/shrink.swift` turn the originals into `spheres/`, `clips/` and `small/`.

@@ -1,7 +1,7 @@
 // Charts: the timeline bars, a day's elevation profile, and the Trends tab.
 var Charts = (function(){
 var WEEK = 7, PAD = {left:44, right:8, top:8, bottom:18};
-var MONTHS = [['May', 1], ['June', 13], ['July', 43], ['August', 74]];   // name, first day of the trip in it
+var MONTHS = [['May 2018', 1], ['June', 13], ['July', 43], ['August', 74]];   // name, first day of the trip in it
 
 // each: 'calendar' counts rest days as zero in the 7-day average; 'riding' skips them.
 var METRICS = {
@@ -87,20 +87,22 @@ function timeline(canvas, key, now, part){
   g.stroke();
 }
 
-// The days off in Vienna: a red band with a heart. A narrow chart has no room for the words.
-var MARK_ROOM = 84;
+// The days off in Vienna: a red band with a heart. A phone's chart has no room for the words.
+var MARK_ROOM = 84, MARK_TIGHT = 44;        // pixels for the words on one line, and on two
 function mark(g, step, base){
-  var m = Trip.mark, x = PAD.left + (m.from - 1) * step, wide = (m.to - m.from + 1) * step, mid = x + wide / 2;
+  var m = Trip.mark, x = PAD.left + (m.from - 1) * step, wide = (m.to - m.from + 1) * step, mid = x + wide / 2, roomy = wide > MARK_ROOM, words = m.text.split(' '), half = words.length / 2;
   g.fillStyle = 'rgba(232,32,63,.28)';
   g.fillRect(x, PAD.top, wide, base - PAD.top);
   g.textAlign = 'center';
   g.fillStyle = '#ff4d67';
-  g.font = '700 ' + (wide > MARK_ROOM ? 24 : 18) + 'px sans-serif';
+  g.font = '700 ' + (roomy ? 24 : 18) + 'px sans-serif';
   g.fillText('\u2665\uFE0E', mid, PAD.top + 22);
-  if(wide <= MARK_ROOM){ return; }
+  if(wide <= MARK_TIGHT){ return; }
   g.fillStyle = '#fff';
-  g.font = '700 12px sans-serif';
-  g.fillText(m.text, mid, PAD.top + 38);
+  g.font = '700 ' + (roomy ? 12 : 11) + 'px sans-serif';
+  if(roomy){ g.fillText(m.text, mid, PAD.top + 38); return; }
+  g.fillText(words.slice(0, half).join(' '), mid, PAD.top + 37);
+  g.fillText(words.slice(half).join(' '), mid, PAD.top + 50);
 }
 
 // Filled elevation outline of a day, scaled to a W x H box.
