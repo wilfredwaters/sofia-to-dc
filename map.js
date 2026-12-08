@@ -1,0 +1,336 @@
+// Map driver: the only file that talks to MapLibre.
+//
+//   view.ready(fn)            runs once the layers exist
+//   view.route(day, spot)     draw the days before this one, and it up to a spot
+//   view.moves(i, live, f)    transfers before ride i, plus a share f of `live`
+//   view.rider(p, text, color)
+//   view.aim(target, dt)      glide the camera: {center, zoom, pitch, bearing, turn}
+//   view.photos(day, seen)    a dot where each of the first `seen` photos was taken
+//   view.onPhoto(fn)          fn(day, k) when a pinned photo is pressed
+//   view.mark(on)             the heart where Wil met their wife
+//   view.whole()              camera that fits the whole route on the globe
+//   view.north(on, changed)   keep north up; changed() runs when a hand turns the map
+//   view.onMove(fn)           fn(center, bearing)
+//   view.show(layer, on)      view.only(layer, keys)
+//   view.base(name)  view.shape(type)  view.height(times)
+var view = (function(){
+var TERRAIN_ZOOM = 6, GLIDE = 3.2, NO_DAY = -1;
+var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+var LAYERS = {route:['done', 'now', 'unrecorded'], moves:['moves', 'live'], ahead:['ahead'], towns:['towns', 'town-dots']};
+var EMPTY = {type:'FeatureCollection', features:[]};
+
+function raster(url, credit, max){ return {type:'raster', tiles:[url], tileSize:256, maxzoom:max, attribution:credit}; }
+function feature(type, coordinates, properties){ return {type:'Feature', properties:properties, geometry:{type:type, coordinates:coordinates}}; }
+function points(features){ return {type:'geojson', data:{type:'FeatureCollection', features:features}}; }
+function match(key, pairs){ return ['match', ['get', key]].concat(pairs, '#fff'); }
+
+var legColor = match('leg', Trip.LEGS.reduce(function(a, l, k){ return a.concat(k, l.color); }, []));
+var modeColor = match('mode', Object.keys(Trip.MODES).reduce(function(a, m){ return a.concat(m, Trip.MODES[m].color); }, []));
+var width = ['interpolate', ['linear'], ['zoom'], 2, 2.2, 7, 4, 12, 7];
+var round = {'line-cap':'round', 'line-join':'round'};
+var none = ['<', ['get', 'i'], NO_DAY];
+var dashes = {'line-color':modeColor, 'line-width':3, 'line-dasharray':[2, 1.5],
+  // Puts the two directions of the errand on either side of the route.
+  'line-offset':['match', ['get', 'mode'], 'errand', 6, 0]};
+
+var map = new maplibregl.Map({
+  container:'map', pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), center:[-25, 45], zoom:1.9, maxPitch:78, attributionControl:{compact:true},
+  style:{
+    version:8,
+    projection:{type:'globe'},
+    glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sky:{'sky-color':'#5b9bd5', 'horizon-color':'#dfe9f2', 'fog-color':'#cfdde8', 'sky-horizon-blend':.6, 'horizon-fog-blend':.6, 'fog-ground-blend':.8,
+      'atmosphere-blend':['interpolate', ['linear'], ['zoom'], 0, 1, 5, .6, 7, 0]},
+    sources:{
+      sat:raster(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', 'Imagery: Esri, Maxar, Earthstar Geographics', 17),
+      names:raster(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', '', 13),
+      plain:raster('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', '© OpenStreetMap contributors © CARTO', 19),
+      dem:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:13, attribution:'Terrain: Mapzen, AWS'},
+      shade:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:13},
+      route:points(Trip.days.map(function(d){ return feature('MultiLineString', Trip.pieces(d, d.line.length - 1), {i:d.i, leg:d.leg}); })),
+      moves:points(Trip.moves.map(function(t){ return feature('LineString', t.line, {i:t.show, mode:t.mode}); })),
+      mark:points([feature('Point', Trip.mark.p, {name:Trip.mark.text})]),
+      towns:points(Trip.days.map(function(d){ return {d:d, night:Trip.night(d.n)}; }).filter(function(x){ return x.night.p; })
+        .map(function(x){ return feature('Point', x.night.p, {i:x.d.i, leg:x.d.leg, name:x.night.name}); })),
+      now:{type:'geojson', data:EMPTY},
+      live:{type:'geojson', data:EMPTY}
+    },
+    layers:[
+      {id:'back', type:'background', paint:{'background-color':'#0b1a2b'}},
+      {id:'sat', type:'raster', source:'sat'},
+      {id:'plain', type:'raster', source:'plain', layout:{visibility:'none'}},
+      {id:'shade', type:'hillshade', source:'shade', minzoom:5, paint:{'hillshade-exaggeration':.45, 'hillshade-shadow-color':'#0a0f1a'}},
+      {id:'names', type:'raster', source:'names', maxzoom:7, paint:{'raster-opacity':.7}},
+      {id:'ahead', type:'line', source:'route', layout:round, paint:{'line-color':'#fff', 'line-opacity':.55, 'line-width':2.5}},
+      {id:'moves', type:'line', source:'moves', filter:none, paint:dashes},
+      {id:'live', type:'line', source:'live', paint:dashes},
+      {id:'done', type:'line', source:'route', layout:round, filter:none, paint:{'line-color':legColor, 'line-width':width}},
+      {id:'now', type:'line', source:'now', layout:round, paint:{'line-color':legColor, 'line-width':width}},
+      // Day 1 is a placeholder route, so it reads as dashed.
+      {id:'unrecorded', type:'line', source:'route', filter:['==', ['get', 'i'], 0], paint:{'line-color':'#14161a', 'line-width':2, 'line-dasharray':[2, 2]}},
+      {id:'town-dots', type:'circle', source:'towns', minzoom:5, filter:none, paint:{'circle-radius':4, 'circle-color':'#fff', 'circle-stroke-width':2, 'circle-stroke-color':legColor}},
+      {id:'towns', type:'symbol', source:'towns', minzoom:6, filter:none,
+        layout:{'text-field':['get', 'name'], 'text-font':['Noto Sans Bold'], 'text-size':13, 'text-offset':[0, .8], 'text-anchor':'top'},
+        paint:{'text-color':'#fff', 'text-halo-color':'#000', 'text-halo-width':1.6}}
+    ]
+  }
+});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-right');
+map.addControl(new maplibregl.GeolocateControl({fitBoundsOptions:{maxZoom:10}}), 'bottom-right');
+
+// A red heart with a white edge, drawn here because map fonts lack one.
+var HEART_PX = 64;
+function heart(){
+  var c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = HEART_PX;
+  g.scale(HEART_PX / 32, HEART_PX / 32);
+  g.beginPath();
+  g.moveTo(16, 28);
+  g.bezierCurveTo(-4, 14, 5, 2, 16, 9);
+  g.bezierCurveTo(27, 2, 36, 14, 16, 28);
+  g.lineWidth = 3;
+  g.strokeStyle = '#fff';
+  g.fillStyle = '#e8203f';
+  g.stroke();
+  g.fill();
+  return g.getImageData(0, 0, HEART_PX, HEART_PX);
+}
+map.once('load', function(){
+  map.addImage('heart', heart(), {pixelRatio:2});
+  map.addLayer({id:'mark', type:'symbol', source:'mark',
+    layout:{visibility:'none', 'icon-image':'heart', 'icon-anchor':'bottom', 'icon-allow-overlap':true, 'text-allow-overlap':true,
+      'text-field':['get', 'name'], 'text-font':['Noto Sans Bold'], 'text-size':14, 'text-anchor':'bottom', 'text-offset':[0, -2.4]},
+    paint:{'text-color':'#fff', 'text-halo-color':'#b0122c', 'text-halo-width':2}});
+  map.on('click', 'mark', function(){ onPhoto(Trip.mark.day, Trip.mark.k); });
+  map.on('mouseenter', 'mark', function(){ map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', 'mark', function(){ map.getCanvas().style.cursor = ''; });
+});
+var markOn = false;
+
+// North up sits in the same stack. app.js handles the press.
+var northBox = document.createElement('div');
+northBox.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+northBox.innerHTML = '<button id="north" type="button" title="North up" aria-label="North up" aria-pressed="false">'
+  + '<svg viewBox="0 0 20 24" width="17" height="21" aria-hidden="true"><path d="M10 0l5 9h-10z"/><text x="10" y="22.5" text-anchor="middle">N</text></svg></button>';
+map.addControl({onAdd:function(){ return northBox; }, onRemove:function(){ northBox.remove(); }}, 'bottom-right');
+
+// The credits start folded: open, they cover a phone's map.
+map.once('load', function(){ map.getContainer().querySelector('.maplibregl-ctrl-attrib').classList.remove('maplibregl-compact-show'); });
+
+var el = document.createElement('div');
+el.className = 'rider';
+el.innerHTML = '<i></i><span></span>';
+var riderAt = null;
+
+var day = NO_DAY, moved = NO_DAY;          // what the filters show now
+var keep = {route:null, moves:null};       // categories shown; null: all
+var terrainOn = true, times = 3, drawnTimes = 0;
+var northUp = false, onTurn = function(){};
+var following = true, onFree = function(){};
+
+// New line data makes the terrain redraw its textures, so send it a few times
+// a second at most. The last call always goes through. tip() covers the delay.
+var LINE_MS = {now:500, live:120}, sent = {};
+function send(id, data){
+  var s = sent[id] = sent[id] || {at:0, data:null, timer:0};
+  if(data === EMPTY && s.data === EMPTY){ return; }
+  clearTimeout(s.timer);
+  s.data = data;
+  function go(){ s.at = performance.now(); if(id === 'now'){ tipFrom = tipNext; tipNext = tipSpot ? tipSpot.k : 0; } map.getSource(id).setData(data); }
+  var wait = s.at + LINE_MS[id] - performance.now();
+  if(wait <= 0 || data === EMPTY){ go(); } else { s.timer = setTimeout(go, wait); }
+}
+
+// The newest stretch of the line, drawn over the map. It starts one update
+// back, because new line data takes a moment to show.
+var tipLine = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+tipLine.id = 'tip-line';
+tipLine.innerHTML = '<path fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+map.getCanvasContainer().appendChild(tipLine);
+var tipFrom = 0, tipNext = 0, tipSpot = null, tipDay = null, tipShown = true;
+
+// Points farther back than this may sit behind the camera, where they project wrongly.
+var TIP_KM = 45, TIP_ZOOM = 9;
+function tip(){
+  var path = '', k, q, reach = TIP_KM * Math.pow(2, TIP_ZOOM - map.getZoom());
+  var on = tipSpot && tipShown && (!keep.route || keep.route.indexOf(tipDay.leg) >= 0);
+  for(k = Math.min(tipFrom, on ? tipSpot.k : 0); on && k <= tipSpot.k + 1; k++){
+    if(tipDay.at[tipSpot.k] - tipDay.at[Math.min(k, tipSpot.k)] > reach){ continue; }
+    q = map.project(k <= tipSpot.k ? tipDay.line[k] : tipSpot.p);
+    path += (path && tipDay.cuts.indexOf(k) < 0 ? 'L' : 'M') + q.x.toFixed(1) + ',' + q.y.toFixed(1);
+  }
+  tipLine.firstChild.setAttribute('d', path);
+}
+map.on('render', tip);
+
+function filters(){
+  var past = ['<', ['get', 'i'], day];
+  var leg = keep.route ? ['in', ['get', 'leg'], ['literal', keep.route]] : true;
+  var mode = keep.moves ? ['in', ['get', 'mode'], ['literal', keep.moves]] : true;
+
+  map.setFilter('done', ['all', past, leg]);
+  // Tonight's stop shows from the start of the day.
+  ['towns', 'town-dots'].forEach(function(id){ map.setFilter(id, ['all', ['<=', ['get', 'i'], day], leg]); });
+  map.setFilter('now', ['all', leg]);
+  map.setFilter('unrecorded', ['all', ['==', ['get', 'i'], 0], leg]);
+  map.setFilter('ahead', ['all', ['>=', ['get', 'i'], day], leg]);
+  map.setFilter('moves', ['all', ['<', ['get', 'i'], moved], mode]);
+  map.setFilter('live', ['all', mode]);
+}
+
+// Terrain is off for the whole-globe view: it costs frames and shows nothing.
+function syncTerrain(){
+  var want = terrainOn && map.getZoom() >= TERRAIN_ZOOM ? times : 0;
+  if(want === drawnTimes){ return; }
+  drawnTimes = want;
+  map.setTerrain(want ? {source:'dem', exaggeration:want} : null);
+}
+map.on('zoomend', syncTerrain);
+
+// A hand on the map frees the camera until Follow is pressed.
+['dragstart', 'rotatestart', 'pitchstart', 'zoomstart'].forEach(function(type){
+  map.on(type, function(e){
+    if(!e.originalEvent){ return; }
+    following = false;
+    onFree();
+    if(type === 'rotatestart' && northUp){ northUp = false; onTurn(); }
+  });
+});
+
+// Shortest way round from one angle to another.
+function turn(from, to){ return ((to - from + 540) % 360 + 360) % 360 - 180; }
+
+function aim(to, dt){
+  if(!following){ return; }
+  var f = 1 - Math.exp(-dt * (to.glide || GLIDE)), c = map.getCenter();
+  var swing = 1 - Math.exp(-dt * GLIDE * (to.turn || 1));
+  map.jumpTo({
+    center:[c.lng + turn(c.lng, to.center[0]) * f, c.lat + (to.center[1] - c.lat) * f],
+    zoom:map.getZoom() + (to.zoom - map.getZoom()) * f,
+    pitch:map.getPitch() + (to.pitch - map.getPitch()) * f,
+    bearing:map.getBearing() + turn(map.getBearing(), northUp ? 0 : to.bearing) * swing
+  });
+}
+
+// Photo pins have their own layer: MapLibre's markers test each one against
+// the terrain on every move, which halves the frame rate. A dot is solid where
+// the place is known and hollow where it is approximate. Dots at one stop fan
+// out in rows. Capture direction is unknown: Strava strips it.
+var FAN = 5, FAN_PX = 13, SAME_KM = 0.5;
+var pinLayer = document.createElement('div');
+pinLayer.id = 'pins';
+map.getCanvasContainer().appendChild(pinLayer);
+var pins = [], pinDay = null, photosOn = true, onPhoto = function(){};
+
+function pin(d, j){
+  var beat = d.beats[j], b = document.createElement('button'), first = j;
+  var lapse = beat.lapse, kind = (d.photos[beat.k][4] || {}).kind;
+  while(first > 0 && d.beats[first - 1].n === beat.n && beat.km - d.beats[first - 1].km < SAME_KM){ first--; }
+  var nth = j - first;
+  b.type = 'button';
+  b.className = d.photos[beat.k][3] === null ? 'pin rough' : 'pin';
+  if(kind){ b.classList.add('special'); }
+  b.setAttribute('aria-label', 'Photo ' + (beat.k + 1) + ' from day ' + d.n);
+  b.style.setProperty('--leg', Trip.LEGS[d.leg].color);
+  b.onclick = function(e){ e.stopPropagation(); onPhoto(d, beat.k); };
+  pinLayer.appendChild(b);
+  // Time-lapse frames sit on the route; days off have a town, not a spot.
+  var p = beat.n > d.n && Trip.night(beat.n).p || Trip.spot(d, beat.km).p;
+  if(lapse){ return {el:b, p:p, x:0, y:0}; }
+  return {el:b, p:p, x:((nth + 2) % FAN - 2) * FAN_PX, y:-14 - Math.floor(nth / FAN) * FAN_PX};
+}
+
+// Placed after each render: before it, the terrain height is a frame old and
+// things float above the route.
+function placePins(){
+  if(riderAt){ var r = map.project(riderAt); el.style.transform = 'translate(' + r.x.toFixed(1) + 'px,' + r.y.toFixed(1) + 'px) translate(-50%,-50%)'; }
+  pins.forEach(function(m){
+    var at = map.project(m.p);
+    m.el.style.transform = 'translate(' + Math.round(at.x + m.x) + 'px,' + Math.round(at.y + m.y) + 'px) translate(-50%,-50%)';
+  });
+}
+map.on('render', placePins);
+
+function photos(d, seen){
+  if(!photosOn){ seen = 0; }
+  if(pinDay !== d.i){
+    pins.forEach(function(m){ m.el.remove(); });
+    pins = [];
+    pinDay = d.i;
+    // Fetch the next day's pictures early.
+    (Trip.days[d.i + 1] || d).beats.filter(function(x){ return !x.lapse; }).forEach(function(x){ new Image().src = 'small/' + x.file; });
+  }
+  if(pins.length === seen){ return; }
+  while(pins.length > seen){ pins.pop().el.remove(); }
+  while(pins.length < seen){ pins.push(pin(d, pins.length)); }
+  pins.forEach(function(m, j){ m.el.classList.toggle('now', j === seen - 1); });
+  placePins();
+}
+
+// Pixels from the middle of the route to its ends at zoom 0 on the globe,
+// and the share of the map's half width they may fill.
+var REACH_PX = 74, FILL = .84;
+function whole(){
+  var c = map.getContainer(), half = Math.min(c.offsetWidth, c.offsetHeight * 1.7) / 2;
+  return {center:Trip.middle(), zoom:Math.log2(half * FILL / REACH_PX), pitch:0, bearing:0};
+}
+
+return {
+  whole:whole,
+  photos:photos,
+  mark:function(on){
+    if(on === markOn){ return; }
+    markOn = on;
+    map.setLayoutProperty('mark', 'visibility', on ? 'visible' : 'none');
+  },
+  onPhoto:function(fn){ onPhoto = fn; },
+  north:function(on, changed){ northUp = on; onTurn = changed; if(on){ map.easeTo({bearing:0, duration:400}); } },
+  onMove:function(fn){
+    function tell(){ var c = map.getCenter(); fn([turn(0, c.lng), c.lat], map.getBearing()); }
+    map.on('move', tell);
+    tell();
+  },
+  el:map.getContainer(),
+  // The map can miss the side panel taking its space while it loads.
+  ready:function(fn){ map.once('load', function(){ map.resize(); fn(); }); },
+  aim:aim,
+  follow:function(){ following = true; },
+  free:function(fn){ onFree = fn; },
+  route:function(d, spot){
+    if(day !== d.i){ day = d.i; filters(); tipFrom = tipNext = 0; }
+    // Going back, or a paused jump, has no tip to draw.
+    if(spot && spot.k < tipNext){ tipFrom = tipNext = spot.k; }
+    tipDay = d;
+    tipSpot = spot;
+    tipLine.firstChild.setAttribute('stroke', Trip.LEGS[d.leg].color);
+    tipLine.firstChild.setAttribute('stroke-width', map.getZoom() > 11 ? 6 : 4.5);
+    var lines = spot ? Trip.pieces(d, spot.k, spot.p) : [];
+    send('now', lines.length ? feature('MultiLineString', lines, {i:d.i, leg:d.leg}) : EMPTY);
+  },
+  moves:function(upTo, live, share){
+    if(moved !== upTo){ moved = upTo; filters(); }
+    send('live', live ? feature('LineString', live.line.slice(0, Math.max(2, Math.ceil(live.line.length * share))), {mode:live.mode}) : EMPTY);
+  },
+  rider:function(p, text, color){
+    riderAt = p;
+    if(!el.parentNode){ pinLayer.appendChild(el); }
+    el.lastChild.textContent = text;
+    el.style.setProperty('--leg', color);
+  },
+  show:function(layer, on){
+    if(layer === 'photos'){ photosOn = on; return; }
+    if(layer === 'terrain'){ terrainOn = on; syncTerrain(); return; }
+    if(layer === 'route'){ tipShown = on; }
+    LAYERS[layer].forEach(function(id){ map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); });
+  },
+  only:function(layer, keys){ keep[layer] = keys; filters(); },
+  height:function(t){ times = t; syncTerrain(); },
+  base:function(name){
+    var sat = name === 'sat';
+    ['sat', 'names'].forEach(function(id){ map.setLayoutProperty(id, 'visibility', sat ? 'visible' : 'none'); });
+    map.setLayoutProperty('plain', 'visibility', sat ? 'none' : 'visible');
+    map.setPaintProperty('ahead', 'line-color', sat ? '#fff' : '#333');
+  },
+  shape:function(type){ map.setProjection({type:type}); }
+};
+})();
