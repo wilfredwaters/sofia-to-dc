@@ -7,7 +7,8 @@
 var TOUR = 'tour', RIDE = 'ride';
 
 // Cameras. All oblique except the ocean crossing, which needs the globe.
-var GLOBE_CAM = {zoom:2.6, pitch:20, bearing:0}, SEA_CAM = {zoom:7.4, pitch:58, bearing:0}, VEHICLES = {train:'train', errand:'bus'};
+var GLOBE_CAM = {zoom:2.6, pitch:20, bearing:0}, SEA_CAM = {zoom:7.4, pitch:58, bearing:0}, VEHICLES = {train:'train', errand:'bus', ferry:'ferry', flight:'flight'};
+var STILL = {train:true, errand:true};   // crossed in a still view; ferries and flights are followed
 var TOUR_CAM = {zoom:9, pitch:66, turn:.3}, HOLD_CAM = {zoom:9.8, pitch:68, turn:.3}, MARK_CAM = {zoom:12.5, pitch:60, turn:.3}, RIDE_CAM = {zoom:12.2, pitch:62, turn:.35};
 var LOVE = Trip.mark.text + ' \u2764\uFE0F', MARK_COLOR = '#e8203f', FINALE_GLIDE = .9;                          // slower than the rest
 
@@ -103,8 +104,8 @@ function drawMove(m, dt){
   var vehicle = VEHICLES[t.mode], next = t.line[Math.min(t.line.length - 1, Math.floor(t.line.length * Math.min(1, m.share + .04)))];
   // The errand goes to Sofia and back: half the line each way.
   var text = t.mode === 'errand' ? (m.share < .5 ? 'Bus to Sofia for a tube' : 'Minibus back to Tran') : M.name;
-  // A train or bus crosses a still view; the rest are followed.
-  var cam = vehicle ? view.fit(t.line, 0) : Object.assign({center:p}, t.mode === 'flight' ? GLOBE_CAM : SEA_CAM);
+  // A train or bus crosses a still view; the rest are followed. Every one but a lift or gap is drawn as a vehicle.
+  var cam = STILL[t.mode] ? view.fit(t.line, 0) : Object.assign({center:p}, t.mode === 'flight' ? GLOBE_CAM : SEA_CAM);
   view.route(m.day, t.when === 'before' ? null : Trip.spot(m.day, m.km));
   view.moves(t.show, t, m.share);
   view.rider(p, text, M.color, vehicle, next);

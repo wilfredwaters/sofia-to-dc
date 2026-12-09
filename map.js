@@ -137,7 +137,16 @@ var VEHICLES = {
     + '<path d="M78 6h4l3 5h-7zM66 6h8v5h-8zM35 6h6v5h-6zM43 6h6v5h-6zM51 6h6v5h-6zM5 6h6v5h-6zM13 6h6v5h-6zM21 6h6v5h-6z" fill="#dff1ff"/>' + WHEELS
     + '<circle cx="9" cy="18" r="3"/><circle cx="24" cy="18" r="3"/><circle cx="38" cy="18" r="3"/><circle cx="54" cy="18" r="3"/><circle cx="68" cy="18" r="3"/><circle cx="82" cy="18" r="3"/></g></svg>',
   bus:'<svg viewBox="0 0 52 26" width="52" height="26"><path d="M5 2h38q5 0 6 9v10h-47v-15q0-4 3-4z" fill="#ff6a5c" stroke="#fff" stroke-width="1.2"/>'
-    + '<path d="M40 6h4q2 0 3 7h-7zM6 6h7v6h-7zM15 6h7v6h-7zM24 6h7v6h-7zM33 6h5v6h-5z" fill="#dff1ff"/>' + WHEELS + '<circle cx="13" cy="21" r="4"/><circle cx="39" cy="21" r="4"/></g></svg>'
+    + '<path d="M40 6h4q2 0 3 7h-7zM6 6h7v6h-7zM15 6h7v6h-7zM24 6h7v6h-7zM33 6h5v6h-5z" fill="#dff1ff"/>' + WHEELS + '<circle cx="13" cy="21" r="4"/><circle cx="39" cy="21" r="4"/></g></svg>',
+  // Car ferry: red hull with a bow at the right, white decks, one funnel.
+  ferry:'<svg viewBox="0 0 74 28" width="74" height="28"><g stroke="#fff" stroke-width="1.2">'
+    + '<path d="M2 17h70l-7 9h-58z" fill="#d7263d"/><path d="M12 9h44l6 8h-50z" fill="#f4f4f4"/><path d="M22 3h8v6h-8z" fill="#d7263d"/></g>'
+    + '<path d="M16 12h5v3h-5zM24 12h5v3h-5zM32 12h5v3h-5zM40 12h5v3h-5zM48 12h5v3h-5z" fill="#2f6fb5"/></svg>',
+  // Jet, nose at the right: fuselage, tail fin at the left, near wing below.
+  flight:'<svg viewBox="0 0 76 26" width="76" height="26"><g stroke="#fff" stroke-width="1.2">'
+    + '<path d="M3 3h7l8 9h-15z" fill="#2f6fb5"/><path d="M4 11h60q9 0 11 4q-2 4-11 4h-58q-3 0-3-4z" fill="#f4f4f4"/>'
+    + '<path d="M30 16h12l-10 9h-7z" fill="#2f6fb5"/></g>'
+    + '<path d="M64 13h5l3 2h-8zM20 14h3v2h-3zM26 14h3v2h-3zM32 14h3v2h-3zM44 14h3v2h-3zM50 14h3v2h-3zM56 14h3v2h-3z" fill="#2f6fb5"/></svg>'
 };
 
 // Turns the vehicle along its line as drawn, and keeps its wheels down.
