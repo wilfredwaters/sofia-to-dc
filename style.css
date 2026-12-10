@@ -111,6 +111,7 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 #tabs{display:flex;gap:4px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
 #tabs button{flex:1;padding:6px 4px;background:none;border-color:transparent;color:var(--muted)}
 #tabs button[aria-pressed=true]{background:var(--card);color:var(--fg);border-color:var(--line)}
+#tabs .esj{flex:1;padding:6px 4px;color:var(--accent);text-align:center;white-space:nowrap;font-size:13px;text-decoration:none;align-self:center}
 .tab{padding:14px 18px 30px}
 .tab h2{font-size:20px;margin:4px 0 8px}
 .tab>h2:not(:first-child){margin-top:24px}
