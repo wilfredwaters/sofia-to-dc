@@ -792,6 +792,11 @@ function fromLink(){
 // The first days' pictures load while the intro is up.
 var firstPictures = shots.slice(0, 16).map(function(x){ var img = new Image(); img.src = file('small', x.d.photos[x.k]); return img; });
 
+// For the tour (tour-steps.js): set the scene each step explains.
+window.APP = {day:function(date){ var d = days.concat(Trip.rests).find(function(x){ return x.date === date; }); if(d){ pause(); goTo(d.n); } },
+  tab:function(t){ var b = document.querySelector('#tabs [data-tab="' + t + '"]'); if(b){ b.click(); } },
+  pause:function(){ pause(); }};
+
 // The page waits for the map: every control draws on it.
 document.body.inert = true;
 view.ready(function(){

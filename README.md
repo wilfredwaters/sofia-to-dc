@@ -26,3 +26,6 @@ with the daily reports, photos, effort and trends.
     trip.js (model) --> map.js (MapLibre), mini.js, float.js, charts.js --> app.js (page)
 
 Links: `#2018-05-27` opens a day, `#2018-05-27/ride/40` its replay at km 40.
+
+"Take the tour" walks through each control (`tour.js`, shared by every GIS
+for Equity app; steps in `tour-steps.js`).
