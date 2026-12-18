@@ -43,6 +43,15 @@ function crossing(a, b){
   });
   return route * OVER_ROUTE + text * OVER_TEXT;
 }
+// Do segments a and b cross? Does segment g pass through box b?
+function segX(a, b){
+  function o(px, py, qx, qy, rx, ry){ return Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px)); }
+  return o(a[0], a[1], a[2], a[3], b[0], b[1]) !== o(a[0], a[1], a[2], a[3], b[2], b[3]) && o(b[0], b[1], b[2], b[3], a[0], a[1]) !== o(b[0], b[1], b[2], b[3], a[2], a[3]);
+}
+function segHitsBox(g, b){
+  function inside(x, y){ return x > b[0] && x < b[2] && y > b[1] && y < b[3]; }
+  return inside(g[0], g[1]) || inside(g[2], g[3]) || segX(g, [b[0], b[1], b[2], b[1]]) || segX(g, [b[2], b[1], b[2], b[3]]) || segX(g, [b[2], b[3], b[0], b[3]]) || segX(g, [b[0], b[3], b[0], b[1]]);
+}
 function nearest(l, x, y){
   return l.ends.reduce(function(a, b){ return Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a; });
 }
@@ -85,22 +94,25 @@ lands.forEach(function(l){
   l.spots = l.spots.sort(function(a, b){ return a.cost - b.cost; }).slice(0, CHOICES);
 });
 
-// Place the names in one order, each in its best spot still free.
+// Place the names in one order, each in its best spot still free. No name
+// sits on another's line; no line crosses another line or runs under a name.
 var clean = used.slice();
 function arrange(order){
   used.set(clean);
-  var sum = 0, put = {};
+  var sum = 0, put = {}, leads = [];
   order.forEach(function(l){
     for(var i = 0, best = null; i < l.spots.length && !(best && l.spots[i].cost >= best.cost); i++){
-      var s = l.spots[i];
-      if(busy(s.x - l.half, s.y - TALL / 2, s.x + l.half, s.y + TALL / 2)){ continue; }
-      // The route was counted already: add only names in the way.
-      var cost = s.home ? s.cost : s.cost + crossing(s.a, [s.x, s.y]) % OVER_ROUTE;
+      var s = l.spots[i], box = [s.x - l.half, s.y - TALL / 2, s.x + l.half, s.y + TALL / 2];
+      if(busy(box[0], box[1], box[2], box[3]) || leads.some(function(g){ return segHitsBox(g, box); })){ continue; }
+      var lead = s.home ? null : [s.a[0], s.a[1], s.x, s.y], over = lead ? crossing(s.a, [s.x, s.y]) % OVER_ROUTE : 0;
+      if(over || (lead && leads.some(function(g){ return segX(lead, g); }))){ continue; }
+      var cost = s.cost;   // the route was counted already
       if(!best || cost < best.cost){ best = {x:s.x, y:s.y, a:s.a, home:s.home, cost:cost}; }
     }
     sum += best ? best.cost : MISSING;
     if(!best){ return; }
     put[l.name] = best;
+    if(!best.home){ leads.push([best.a[0], best.a[1], best.x, best.y]); }
     fill(best.x - l.half, best.y - TALL / 2, best.x + l.half, best.y + TALL / 2, TEXT);
   });
   return {sum:sum, put:put};
