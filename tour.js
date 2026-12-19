@@ -6,6 +6,7 @@
 //   step = {at: what to point at, say: the callout, click: show a click, act: what the click does}
 (function(){
 'use strict';
+function T(s, v){ return window.L ? window.L(s, v) : s.replace(/\{(\w+)\}/g, function(m, k){ return v[k]; }); }   // i18n.js, if the app has it
 
 var MOVE_MS = 700, CLICK_MS = 350;
 
@@ -73,8 +74,8 @@ function go(n){
     ring.style.width = (box.width + 8) + 'px'; ring.style.height = (box.height + 8) + 'px';
     hand.style.left = (box.left + box.width / 2) + 'px';
     hand.style.top = (box.top + box.height / 2) + 'px';
-    say.innerHTML = '<div class="n">' + (n + 1) + ' of ' + STEPS.length + '</div>' + s.say +
-      '<div class="b"><button data-b="back"' + (n ? '' : ' disabled') + '>Back</button><button data-b="skip">Skip</button><button data-b="next" class="go">' + (n === STEPS.length - 1 ? 'Done' : 'Next') + '</button></div>';
+    say.innerHTML = '<div class="n">' + T('{n} of {all}', {n:n + 1, all:STEPS.length}) + '</div>' + T(s.say) +
+      '<div class="b"><button data-b="back"' + (n ? '' : ' disabled') + '>' + T('Back') + '</button><button data-b="skip">' + T('Skip') + '</button><button data-b="next" class="go">' + T(n === STEPS.length - 1 ? 'Done' : 'Next') + '</button></div>';
     place(box);
     timer = setTimeout(function(){
       if (s.click){ hand.classList.remove('click'); void hand.offsetWidth; hand.classList.add('click'); }

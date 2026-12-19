@@ -14,6 +14,7 @@
 // side: 'left' or 'right'. bottom: height of the strip under the map (CSS).
 // Phones keep their own layout: nothing here shows at 700px or less.
 (function(){
+function T(s, v){ return window.L ? window.L(s, v) : s.replace(/\{(\w+)\}/g, function(m, k){ return v[k]; }); }   // i18n.js, if the app has it
 var MIN_W = 220, MAP_LEAST = 240, NUDGE = 20, SPEEDS = [1, 2, 4, 0.5];
 var root = document.documentElement;
 
@@ -35,7 +36,7 @@ function tab(o){
   function name(){
     var gone = document.body.classList.contains(o.off);
     b.textContent = gone === left ? '›' : '‹';
-    b.title = (gone ? 'Show' : 'Hide') + ' the ' + o.side + ' panel';
+    b.title = T(gone ? 'Show the {side} panel' : 'Hide the {side} panel', {side:T(o.side)});
     b.setAttribute('aria-label', b.title);
   }
   b.onclick = function(){ document.body.classList.toggle(o.off); name(); redraw(); };
@@ -49,7 +50,7 @@ function edge(o){
   e.tabIndex = 0;
   e.setAttribute('role', 'separator');
   e.setAttribute('aria-orientation', 'vertical');
-  e.setAttribute('aria-label', 'Drag to resize the ' + o.side + ' panel');
+  e.setAttribute('aria-label', T('Drag to resize the {side} panel', {side:T(o.side)}));
   e.style.cssText = o.side + ':calc(' + o.at + ' - 5px);bottom:' + o.bottom;
   function set(px){ o.set(Math.max(MIN_W, Math.min((window.innerWidth - MAP_LEAST) / 2, px))); redraw(); }
   e.addEventListener('pointerdown', function(ev){ e.setPointerCapture(ev.pointerId); from = {x:ev.clientX, w:o.size()}; });
@@ -79,8 +80,8 @@ function speed(play){
   var i = 0, b = document.createElement('button');
   b.type = 'button';
   b.id = 'speed';
-  b.title = 'Playback speed';
-  function name(){ b.textContent = SPEEDS[i] + '×'; b.setAttribute('aria-label', 'Playback speed ' + b.textContent); }
+  b.title = T('Playback speed');
+  function name(){ b.textContent = SPEEDS[i] + '×'; b.setAttribute('aria-label', T('Playback speed') + ' ' + b.textContent); }
   b.onclick = function(){ i = (i + 1) % SPEEDS.length; name(); };
   name();
   play.after(b);

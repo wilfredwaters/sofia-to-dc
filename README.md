@@ -29,3 +29,15 @@ Links: `#2018-05-27` opens a day, `#2018-05-27/ride/40` its replay at km 40.
 
 "Take the tour" walks through each control (`tour.js`, shared by every GIS
 for Equity app; steps in `tour-steps.js`).
+
+## Serbian
+
+`?lang=sr`, or the blue button. Latin script.
+
+    data/sr/*.md + i18n-sr.js --> tools/build_sr.py (checks) --> data-sr.js
+
+- `data/sr/`: the reports, one file a day, title on the first line. Run
+  `python3 tools/build_sr.py` after editing one. It fails if anything has no Serbian,
+  or a quote isn't in its report.
+- `i18n-sr.js`: everything else, as `"English": "Serbian"`.
+- `i18n.js`: `tr('English')` gives the Serbian. New text in the code goes through it.

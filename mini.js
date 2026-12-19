@@ -20,10 +20,10 @@ var WORLD_LEAST = 16, WIDE_PX = 200;         // pixels of route a country needs 
 
 var box = document.createElement('div');
 box.id = 'overview';
-box.innerHTML = '<div class="bar"><button type="button" class="grip" title="Drag to move" aria-label="Overview map. Arrow keys move it.">Overview</button>'
-  + '<button type="button" data-zoom="out" aria-label="Zoom out">−</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button>'
-  + '<button type="button" data-zoom="fit" title="Fit this part of the ride" aria-label="Fit this part of the ride">⤢</button></div>'
-  + '<canvas role="img" aria-label="The red dot is the main view, the white cone is the way it faces"></canvas>';
+box.innerHTML = '<div class="bar"><button type="button" class="grip" title="' + tr('Drag to move') + '" aria-label="' + tr('Overview map. Arrow keys move it.') + '">' + tr('Overview') + '</button>'
+  + '<button type="button" data-zoom="out" aria-label="' + tr('Zoom out') + '">−</button><button type="button" data-zoom="in" aria-label="' + tr('Zoom in') + '">+</button>'
+  + '<button type="button" data-zoom="fit" title="' + tr('Fit this part of the ride') + '" aria-label="' + tr('Fit this part of the ride') + '">⤢</button></div>'
+  + '<canvas role="img" aria-label="' + tr('The red dot is the main view, the white cone is the way it faces') + '"></canvas>';
 parent.appendChild(box);
 var canvas = box.querySelector('canvas'), grip = box.querySelector('.grip');
 
@@ -175,7 +175,7 @@ function nameLands(g){
   var full = {};
   countryLabels(g, {key:[canvas.clientWidth, canvas.clientHeight, at.x, at.y, at.zoom, frame].join(), w:canvas.clientWidth, h:canvas.clientHeight, least:frame === Mini.ALL ? WORLD_LEAST : 0,
     taken:[around(start, 2, 20), around(end, 2, 20), around(project(Trip.mark.p), 16, 2)],
-    lands:Object.keys(visits).map(function(name){ full[SHORT[name] || name] = name; return {name:SHORT[name] || name, points:visits[name].map(function(v){ return px(v.p); })}; }),
+    lands:Object.keys(visits).map(function(name){ var put = tr(SHORT[name] || name); full[put] = name; return {name:put, points:visits[name].map(function(v){ return px(v.p); })}; }),
     inside:function(name, x, y){ return inside(full[name], x, y); }});
 }
 
@@ -204,7 +204,7 @@ function paintBase(){
   g.lineWidth = 3.5;
   g.fillStyle = '#fff';
   g.textAlign = 'center';
-  [[start, 'Sofia'], [end, 'DC']].forEach(function(t){ var p = px(t[0]); g.strokeText(t[1], p[0], p[1] + 17); g.fillText(t[1], p[0], p[1] + 17); });
+  [[start, tr('Sofia')], [end, tr('DC')]].forEach(function(t){ var p = px(t[0]); g.strokeText(t[1], p[0], p[1] + 17); g.fillText(t[1], p[0], p[1] + 17); });
   if(settled){ nameLands(g); }
   g.textAlign = 'center';
   var met = px(project(Trip.mark.p));

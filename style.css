@@ -18,6 +18,9 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 #strip{position:absolute;left:var(--dock-left-at);right:var(--dock-right-at);bottom:0;height:var(--strip);padding:8px 14px;border-top:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;gap:6px;z-index:970}
 #controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #play{background:var(--accent);border-color:var(--accent);color:#14161a;min-width:88px}
+.lang{min-height:34px;padding:5px 14px 5px 11px;font-weight:700;color:#fff;background:#1a73e8;border:2px solid #fff;border-radius:999px;white-space:nowrap}
+.lang::before{content:'\1F310\00A0'}
+.lang:hover{background:#1557b0}
 #tip{flex:1 1 240px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums lining-nums}
 #chart{flex:1;min-height:0;width:100%;cursor:pointer;touch-action:pan-y}
 
@@ -91,7 +94,7 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 #intro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:min(430px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;padding:22px 24px;border-radius:10px;background:rgba(12,14,18,.9)}
 #intro h1{font-size:28px;margin-bottom:10px}
 #intro p{margin:0 0 14px}
-#intro button{background:var(--accent);border-color:var(--accent);color:#14161a}
+#intro .start{background:var(--accent);border-color:var(--accent);color:#14161a}
 #follow{position:absolute;right:54px;bottom:34px;z-index:3}
 .rider{position:absolute;left:0;top:0;pointer-events:none;z-index:4}
 #tip-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -109,9 +112,9 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 .rider span{position:absolute;left:26px;top:-5px;white-space:nowrap;padding:3px 8px;border-radius:5px;background:rgba(12,14,18,.82);color:#fff;font:600 13px/1.4 sans-serif;font-variant-numeric:tabular-nums lining-nums}
 
 #tabs{display:flex;gap:4px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
-#tabs button{flex:1;padding:6px 4px;background:none;border-color:transparent;color:var(--muted)}
+#tabs button{flex:1 1 auto;white-space:nowrap;padding:6px 4px;background:none;border-color:transparent;color:var(--muted)}
 #tabs button[aria-pressed=true]{background:var(--card);color:var(--fg);border-color:var(--line)}
-#tabs .esj{flex:1;padding:6px 4px;color:var(--accent);text-align:center;white-space:nowrap;font-size:13px;text-decoration:none;align-self:center}
+#tabs .esj{flex:1 1 auto;padding:6px 4px;color:var(--accent);text-align:center;white-space:nowrap;font-size:13px;text-decoration:none;align-self:center}
 .tab{padding:14px 18px 30px}
 .tab h2{font-size:20px;margin:4px 0 8px}
 .tab>h2:not(:first-child){margin-top:24px}

@@ -4,14 +4,14 @@
 //   start -> rest -> move (ferry) -> ride -> hold (quote) -> rest -> ... -> finale
 var Trip = (function(){
 var LEGS = [
-  {name:'Sofia to Vienna', last:'2018-06-16', color:'#ffb703'},
-  {name:'Vienna to London', last:'2018-07-10', color:'#ff6b9a'},
-  {name:'Newfoundland to DC', last:'2018-08-19', color:'#4cc9f0'}
+  {name:tr('Sofia to Vienna'), last:'2018-06-16', color:'#ffb703'},
+  {name:tr('Vienna to London'), last:'2018-07-10', color:'#ff6b9a'},
+  {name:tr('Newfoundland to DC'), last:'2018-08-19', color:'#4cc9f0'}
 ];
 var MODES = {
-  ferry:{name:'Ferry', color:'#9ad1ff'}, train:{name:'Train', color:'#ffffff'}, flight:{name:'Flight', color:'#d9b8ff'},
-  errand:{name:'Bus to Sofia for a tube', color:'#ff6a5c'},
-  lift:{name:'Car lift', color:'#b7f397'}, gap:{name:'Ridden, not recorded', color:'#ffcf8a'}
+  ferry:{name:tr('Ferry'), color:'#9ad1ff'}, train:{name:tr('Train'), color:'#ffffff'}, flight:{name:tr('Flight'), color:'#d9b8ff'},
+  errand:{name:tr('Bus to Sofia for a tube'), color:'#ff6a5c'},
+  lift:{name:tr('Car lift'), color:'#b7f397'}, gap:{name:tr('Ridden, not recorded'), color:'#ffcf8a'}
 };
 var EVEREST_M = 8849, EARTH_KM = 6371, DAY_MS = 864e5, DEG = Math.PI / 180;
 
@@ -275,7 +275,7 @@ function totals(days){
 }
 
 function dateOf(n){
-  return new Date(first + (n - 1) * DAY_MS).toLocaleDateString('en-US', {timeZone:'UTC', weekday:'short', month:'short', day:'numeric', year:'numeric'});
+  return new Date(first + (n - 1) * DAY_MS).toLocaleDateString(LOCALE, {timeZone:'UTC', weekday:'short', month:'short', day:'numeric', year:'numeric'});
 }
 
 // A hill's angle when the terrain is drawn `times` as tall, and the pitch that looks over it.

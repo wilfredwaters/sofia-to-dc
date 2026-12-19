@@ -35,6 +35,8 @@ var dashes = {'line-color':modeColor, 'line-width':3, 'line-dasharray':[2, 1.5],
   'line-offset':['match', ['get', 'mode'], 'errand', 6, 0]};
 
 var map = new maplibregl.Map({
+  locale:{'Map.Title':tr('Map'), 'AttributionControl.ToggleAttribution':tr('Toggle attribution'),
+    'NavigationControl.ZoomIn':tr('Zoom in'), 'NavigationControl.ZoomOut':tr('Zoom out'), 'GeolocateControl.FindMyLocation':tr('Show your location')},
   container:'map', pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), center:Trip.middle(), zoom:1.9, maxPitch:78, attributionControl:{compact:true},
   style:{
     version:8,
@@ -51,10 +53,10 @@ var map = new maplibregl.Map({
       route:points(Trip.days.map(function(d){ return feature('MultiLineString', Trip.pieces(d, d.line.length - 1), {i:d.i, leg:d.leg}); })),
       moves:points(Trip.moves.map(function(t){ return feature('LineString', t.line, {i:t.show, mode:t.mode}); })),
       mark:points([feature('Point', Trip.mark.p, {name:Trip.mark.text})]),
-      ends:points([feature('Point', SOFIA, {name:'Sofia', color:Trip.LEGS[0].color}), feature('Point', DC, {name:'DC', color:Trip.LEGS[2].color})]),
+      ends:points([feature('Point', SOFIA, {name:tr('Sofia'), color:Trip.LEGS[0].color}), feature('Point', DC, {name:tr('DC'), color:Trip.LEGS[2].color})]),
       towns:points(Trip.days.map(function(d){ return {d:d, night:Trip.night(d.n)}; }).filter(function(x){ return x.night.p; })
         .map(function(x){ return feature('Point', x.night.p, {i:x.d.i, leg:x.d.leg, name:x.night.name}); })
-        .concat(feature('Point', SOFIA, {i:0, leg:0, name:'Sofia'}))),
+        .concat(feature('Point', SOFIA, {i:0, leg:0, name:tr('Sofia')}))),
       now:{type:'geojson', data:EMPTY},
       live:{type:'geojson', data:EMPTY}
     },
@@ -118,7 +120,7 @@ var markOn = false;
 // Terrain height and North up sit in the same stack. app.js handles the presses.
 var northBox = document.createElement('div');
 northBox.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-northBox.innerHTML = '<button id="relief" type="button" title="Terrain height 1×. Press to change" aria-label="Terrain height 1×. Press to change"><svg viewBox="0 0 20 10" width="18" height="9" aria-hidden="true"><path d="M0 10l6-8 4 5 3-4 7 7z"/></svg><b>1×</b></button><button id="north" type="button" title="North up" aria-label="North up" aria-pressed="false">'
+northBox.innerHTML = '<button id="relief" type="button" title="' + tr('Terrain height {n}×. Press to change', {n:1}) + '" aria-label="' + tr('Terrain height {n}×. Press to change', {n:1}) + '"><svg viewBox="0 0 20 10" width="18" height="9" aria-hidden="true"><path d="M0 10l6-8 4 5 3-4 7 7z"/></svg><b>1×</b></button><button id="north" type="button" title="' + tr('North up') + '" aria-label="' + tr('North up') + '" aria-pressed="false">'
   + '<svg viewBox="0 0 20 24" width="17" height="21" aria-hidden="true"><path d="M10 0l5 9h-10z"/><text x="10" y="22.5" text-anchor="middle">N</text></svg></button>';
 map.addControl({onAdd:function(){ return northBox; }, onRemove:function(){ northBox.remove(); }}, 'bottom-right');
 
@@ -265,7 +267,7 @@ function pin(d, j){
   b.type = 'button';
   b.className = d.photos[beat.k][3] === null ? 'pin rough' : 'pin';
   if(kind){ b.classList.add('special'); }
-  b.setAttribute('aria-label', 'Photo ' + (beat.k + 1) + ' from day ' + d.n);
+  b.setAttribute('aria-label', tr('Photo {k} from day {n}', {k:beat.k + 1, n:d.n}));
   b.style.setProperty('--leg', Trip.LEGS[d.leg].color);
   b.onclick = function(e){ e.stopPropagation(); onPhoto(d, beat.k); };
   pinLayer.appendChild(b);

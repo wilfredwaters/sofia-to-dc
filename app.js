@@ -32,14 +32,14 @@ function add(html){ var t = document.createElement('template'); t.innerHTML = ht
 var hud = add('<div id="hud" hidden></div>');
 var place = add('<div id="place" hidden><b></b><span></span></div>');
 var mini = Mini(view.el);
-var card = add('<div id="card" hidden><div class="bar"><button type="button" class="grip" title="Drag to move" aria-label="Photo panel. Arrow keys move it.">Photos</button><button type="button" class="planet" hidden></button><button type="button" class="sound" hidden></button></div>'
-  + '<button type="button" class="shot" aria-label="Enlarge the photo"><img alt=""></button>'
-  + '<canvas class="sphere" tabindex="0" role="button" aria-label="360 photo. Arrow keys look around, Enter enlarges." hidden></canvas><p></p></div>');
+var card = add('<div id="card" hidden><div class="bar"><button type="button" class="grip" title="' + tr('Drag to move') + '" aria-label="' + tr('Photo panel. Arrow keys move it.') + '">' + tr('Photos') + '</button><button type="button" class="planet" hidden></button><button type="button" class="sound" hidden></button></div>'
+  + '<button type="button" class="shot" aria-label="' + tr('Enlarge the photo') + '"><img alt=""></button>'
+  + '<canvas class="sphere" tabindex="0" role="button" aria-label="' + tr('360 photo. Arrow keys look around, Enter enlarges.') + '" hidden></canvas><p></p></div>');
 floating(card, card.querySelector('.grip'), view.el, function(){});
-var follow = add('<button id="follow" type="button" hidden>Follow the rider</button>');
-var intro = add('<div id="intro"><h1>Sofia to Washington DC by bicycle</h1>'
-  + '<p>I worked in Kuwait, then in Qatar. Significant moral injuries built up there. In May 2018 I started riding west.</p>'
-  + '<p>92 days. 17 countries. No training.</p><button type="button">▶ Ride along</button></div>');
+var follow = add('<button id="follow" type="button" hidden>' + tr('Follow the rider') + '</button>');
+var intro = add('<div id="intro"><h1>' + tr('Sofia to Washington DC by bicycle') + '</h1>'
+  + '<p>' + tr('I worked in Kuwait, then in Qatar. Significant moral injuries built up there. In May 2018 I started riding west.') + '</p>'
+  + '<p>' + tr('92 days. 17 countries. No training.') + '</p><button type="button" class="start">' + tr('▶ Ride along') + '</button> <button type="button" class="lang" lang="sr-Latn" title="Srpski / English">Srpski</button></div>');
 
 function esc(s){ return s.replace(/[&<>"]/g, function(c){ return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]; }); }
 function color(d){ return Trip.LEGS[d.leg].color; }
@@ -67,7 +67,7 @@ function moment(){
 
 function rideCells(m){
   var s = Trip.spot(m.day, m.km), slope = Math.round(s.slope);
-  var cells = [[num(m.km, 1), 'km of ' + num(m.day.km)], [num(s.z), 'm elevation'], [(slope > 0 ? '+' : '') + slope + '%', 'slope']];
+  var cells = [[num(m.km, 1), tr('km of {n}', {n:num(m.day.km)})], [num(s.z), tr('m elevation')], [(slope > 0 ? '+' : '') + slope + '%', tr('slope')]];
   return m.day.hours ? cells.concat([[num(s.v), 'km/h']]) : cells;
 }
 
@@ -77,8 +77,8 @@ function leaving(m){ return m.act.type === 'move' && m.act.move.when === 'before
 function tourCells(m){
   var f = m.km / m.day.km, d = leaving(m) || m.day, lands = Trip.landCount(d, leaving(m) ? d.km : m.km);
   function total(key){ return days.slice(0, m.day.i).reduce(function(s, d){ return s + (d[key] || 0); }, 0) + (m.day[key] || 0) * f; }
-  return [[m.n, 'of ' + Trip.length + ' days'], [num(total('km')), 'km'], [num(total('up')), 'm up, ' + num(total('up') / Trip.EVEREST_M, 1) + ' Everests'],
-    [num(total('hours')), 'hours moving'], [lands, lands === 1 ? 'country' : 'countries']];
+  return [[m.n, tr('of {n} days', {n:Trip.length})], [num(total('km')), 'km'], [num(total('up')), tr('m up, {n} Everests', {n:num(total('up') / Trip.EVEREST_M, 1)})],
+    [num(total('hours')), tr('hours moving')], [lands, countries(lands)]];
 }
 
 function drawHud(m){
@@ -89,8 +89,8 @@ function drawHud(m){
 function drawPlace(m){
   var from = leaving(m), here = Trip.land(m.day, m.km), old = from ? Trip.land(from, from.km) : here;
   place.style.setProperty('--leg', color(m.day));
-  place.firstChild.textContent = old === here ? here : old + ' to ' + here;
-  place.lastChild.textContent = m.act.type === 'start' || (m.day.i === 0 && !m.km) ? 'Starting in ' + m.day.from : 'Tonight: ' + Trip.night(m.n).name;
+  place.firstChild.textContent = old === here ? tr(here) : tr('{a} to {b}', {a:tr(old), b:tr(here)});
+  place.lastChild.textContent = m.act.type === 'start' || (m.day.i === 0 && !m.km) ? tr('Starting in {p}', {p:m.day.from}) : tr('Tonight: {p}', {p:Trip.night(m.n).name});
 }
 
 // Where to look from, clear of the hills. The camera's own pitch is the most it tilts.
@@ -103,7 +103,7 @@ function drawMove(m, dt){
   var t = m.act.move, p = t.line[Math.min(t.line.length - 1, Math.floor(t.line.length * m.share))], M = Trip.MODES[t.mode];
   var vehicle = VEHICLES[t.mode], next = t.line[Math.min(t.line.length - 1, Math.floor(t.line.length * Math.min(1, m.share + .04)))];
   // The errand goes to Sofia and back: half the line each way.
-  var text = t.mode === 'errand' ? (m.share < .5 ? 'Bus to Sofia for a tube' : 'Minibus back to Tran') : M.name;
+  var text = t.mode === 'errand' ? (m.share < .5 ? tr('Bus to Sofia for a tube') : tr('Minibus back to Tran')) : M.name;
   // A train or bus crosses a still view; the rest are followed. Every one but a lift or gap is drawn as a vehicle.
   var cam = STILL[t.mode] ? view.fit(t.line, 0) : Object.assign({center:p}, t.mode === 'flight' ? GLOBE_CAM : SEA_CAM);
   view.route(m.day, t.when === 'before' ? null : Trip.spot(m.day, m.km));
@@ -128,7 +128,7 @@ function flyIn(m){
   var over = ease(m.share / TURNED), down = ease((m.share - DROP) / (1 - DROP));
   function mix(a, b, f){ return a + (b - a) * f; }
   if(m.share < TURNED){ drawWhole(); } else { view.route(d, home); view.moves(d.i + 1, null, 0); }
-  view.rider(home.p, 'Day 1', color(d));
+  view.rider(home.p, tr('Day {n}', {n:1}), color(d));
   view.aim({center:[mix(far.center[0], home.p[0], over), mix(far.center[1], home.p[1], over)], zoom:mix(far.zoom, near.zoom, down),
     pitch:mix(0, near.pitch, down), bearing:mix(0, (near.bearing + 540) % 360 - 180, down)}, JUMP);
 }
@@ -139,13 +139,13 @@ function drawMap(m, dt){
   if(type === 'start'){ flyIn(m); return; }
   if(type === 'finale'){
     drawWhole();
-    view.rider(d.line[d.line.length - 1], 'Day ' + d.n, color(d));
+    view.rider(d.line[d.line.length - 1], tr('Day {n}', {n:d.n}), color(d));
     view.aim(Object.assign({glide:FINALE_GLIDE}, view.whole()), dt);
     return;
   }
 
   var s = Trip.spot(d, m.km), cam = m.act.mark ? MARK_CAM : mode === RIDE ? RIDE_CAM : type === 'hold' ? HOLD_CAM : m.act.far ? GLOBE_CAM : TOUR_CAM;
-  var text = mode === RIDE ? num(m.km, 1) + ' km' : m.act.mark ? LOVE : type === 'rest' ? 'Off the bike' : type === 'start' ? 'Day 1' : 'Day ' + d.n + ': ' + num(m.km) + ' km';
+  var text = mode === RIDE ? tr('{n} km', {n:num(m.km, 1)}) : m.act.mark ? LOVE : type === 'rest' ? tr('Off the bike') : type === 'start' ? tr('Day {n}', {n:1}) : tr('Day {n}: {k} km', {n:d.n, k:num(m.km)});
   // A day off with photos, or after a transfer, shows the town Wil was in.
   var here = (m.act.shots || m.act.moved) && Trip.night(m.n).p || s.p;
   view.route(d, s);
@@ -157,9 +157,9 @@ function drawMap(m, dt){
 // What a photo is: a plain one has no kind.
 var SPHERE = 'sphere', CLIP = 'clip', SPHERE_CLIP = 'sphere clip';
 var KINDS = {};
-KINDS[SPHERE] = {badge:'360°', note:'360°: drag or use the arrow keys', short:'360°'};
-KINDS[CLIP] = {badge:'▶', note:'Video', short:'Video'};
-KINDS[SPHERE_CLIP] = {badge:'▶ 360°', note:'360° video: drag or use the arrow keys', short:'360° video'};
+KINDS[SPHERE] = {badge:'360°', note:tr('360°: drag or use the arrow keys'), short:'360°'};
+KINDS[CLIP] = {badge:'▶', note:tr('Video'), short:tr('Video')};
+KINDS[SPHERE_CLIP] = {badge:'▶ 360°', note:tr('360° video: drag or use the arrow keys'), short:tr('360° video')};
 function kind(p){ return p[4] && p[4].kind; }
 function round(p){ return kind(p) === SPHERE || kind(p) === SPHERE_CLIP; }
 function clip(p){ return kind(p) === CLIP || kind(p) === SPHERE_CLIP; }
@@ -168,7 +168,7 @@ function file(folder, p, type){ return folder + '/' + p[0].replace('.jpg', type 
 // Caption and place of a photo. place: '' is an exact time, null approximate.
 var SHORT = 'short', FULL = 'note';
 function caption(p, length){
-  return [p[1], p[3], p[3] === null ? 'Place approximate' : '', p[4] && p[4].time, kind(p) && KINDS[kind(p)][length || (phone.matches ? SHORT : FULL)]].filter(Boolean).reduce(function(a, b){ return a ? a + (/[.!?]$/.test(a) ? ' ' : '. ') + b : b; }, '');
+  return [p[1], p[3], p[3] === null ? tr('Place approximate') : '', p[4] && p[4].time, kind(p) && KINDS[kind(p)][length || (phone.matches ? SHORT : FULL)]].filter(Boolean).reduce(function(a, b){ return a ? a + (/[.!?]$/.test(a) ? ' ' : '. ') + b : b; }, '');
 }
 // The day a photo was taken: it may be a day off after the ride.
 function dayOf(d, p){ return p[4] && p[4].n || d.n; }
@@ -198,9 +198,9 @@ function setPlanet(on){
   bigSphere.planet(on);
   feed.planet(on);
   document.querySelectorAll('.planet').forEach(function(b){
-    b.innerHTML = '\u25C9<span> Tiny planet</span>';
-    b.title = on ? 'Back to the normal view' : 'Show as a tiny planet';
-    b.setAttribute('aria-label', 'Tiny planet');
+    b.innerHTML = '\u25C9<span> ' + tr('Tiny planet') + '</span>';
+    b.title = tr(on ? 'Back to the normal view' : 'Show as a tiny planet');
+    b.setAttribute('aria-label', tr('Tiny planet'));
     b.setAttribute('aria-pressed', on);
   });
 }
@@ -210,8 +210,8 @@ function setSound(on){
   soundOn = on;
   cardVideo.muted = bigVideo.muted = !on;
   document.querySelectorAll('.sound').forEach(function(b){
-    b.textContent = on ? 'Sound on' : 'Sound off';
-    b.title = on ? 'Turn sound off' : 'Turn sound on';
+    b.textContent = tr(on ? 'Sound on' : 'Sound off');
+    b.title = tr(on ? 'Turn sound off' : 'Turn sound on');
     b.setAttribute('aria-label', b.title);
   });
 }
@@ -219,6 +219,7 @@ document.querySelectorAll('.sound').forEach(function(b){ b.onclick = function(){
 cardVideo.hidden = true;
 card.querySelector('.shot').appendChild(cardVideo);     // shown for a plain video; a 360 one is drawn by cardSphere
 
+function quoted(d){ return (LANG === 'sr' ? '„' : '“') + d.quote + (LANG === 'sr' ? '“' : '”'); }
 function lapse(p){ return !!(p && p[4] && p[4].lapse); }
 // Fetch the next frames of a time-lapse early.
 function fetchAhead(d, k, folder, count){
@@ -263,8 +264,8 @@ function drawCard(m){
   cardNow = {d:item.d, k:item.k, p:p, quoting:quoting, met:met};
   feed.upTo(lead >= 0 ? last + 1 : last);
   if(!same){ drawShot(item.d, item.k); }
-  card.querySelector('.grip').textContent = (phone.matches ? 'Day ' + dayOf(item.d, p) + ', photo ' : 'Photo ') + (item.k + 1) + ' of ' + item.d.photos.length;
-  card.querySelector('p').textContent = met ? LOVE : quoting ? '“' + d.quote + '”' : caption(p);
+  card.querySelector('.grip').textContent = tr(phone.matches ? 'Day {d}, photo {n} of {all}' : 'Photo {n} of {all}', {d:dayOf(item.d, p), n:item.k + 1, all:item.d.photos.length});
+  card.querySelector('p').textContent = met ? LOVE : quoting ? quoted(d) : caption(p);
   card.classList.toggle('quoting', quoting || met);
   card.classList.toggle('met', met);
 }
@@ -306,7 +307,7 @@ function entries(){
 
 function entryHtml(e){
   var p = e.p, d = e.d, frames = lapse(p) ? d.photos.filter(lapse).length : 0;
-  var text = frames ? 'Time-lapse, ' + frames + ' frames' : (p[4] && p[4].mark && LOVE) || (p[0] === d.lead && d.quote ? '“' + d.quote + '”' : caption(p, SHORT));
+  var text = frames ? tr('Time-lapse, {n} frames', {n:frames}) : (p[4] && p[4].mark && LOVE) || (p[0] === d.lead && d.quote ? quoted(d) : caption(p, SHORT));
   var picture = round(p) ? '<canvas data-sphere="' + file('small', p) + '"></canvas>' : '<img loading="lazy" src="' + file('small', p) + '" alt="">';
   return '<span class="frame">' + picture + (kind(p) ? '<i>' + KINDS[kind(p)].badge + '</i>' : '') + '</span>' + (text ? '<span>' + esc(text) + '</span>' : '');
 }
@@ -324,8 +325,8 @@ function headFeed(){
   var x = first || (b && list[b.dataset.entry]);
   head.hidden = !x;
   if(!x){ return; }
-  var d = x.d, n = dayOf(d, x.d.photos[x.k]), where = n > d.n ? Trip.night(n).name : d.from === d.to ? d.to : d.from + ' to ' + d.to;
-  var text = 'Day ' + n + ', ' + Trip.dateOf(n);
+  var d = x.d, n = dayOf(d, x.d.photos[x.k]), where = n > d.n ? Trip.night(n).name : d.from === d.to ? d.to : tr('{a} to {b}', {a:d.from, b:d.to});
+  var text = tr('Day {n}, {d}', {n:n, d:Trip.dateOf(n)});
   head.style.setProperty('--leg', color(d));
   if(head.dataset.now === text){ return; }
   head.dataset.now = text;
@@ -357,34 +358,34 @@ function stat(v, label){ return '<div><b>' + v + '</b>' + label + '</div>'; }
 function moved(text){ return '<p class="moved">' + esc(text) + '</p>'; }
 
 function statsHtml(d){
-  return stat(num(d.km), 'km') + stat(num(d.up), 'm climbed') + (d.hours ? stat(num(d.speed, 1), 'km/h average') + stat(num(d.hours, 1), 'h moving of ' + num(d.out, 1))
-    + stat(num(d.kcal), 'kcal (est.)') + stat(num(d.watts), 'watts (est.)') : '');
+  return stat(num(d.km), 'km') + stat(num(d.up), tr('m climbed')) + (d.hours ? stat(num(d.speed, 1), tr('km/h average')) + stat(num(d.hours, 1), tr('h moving of {n}', {n:num(d.out, 1)}))
+    + stat(num(d.kcal), tr('kcal (est.)')) + stat(num(d.watts), tr('watts (est.)')) : '');
 }
 function elevHtml(d){
-  return Charts.profile(d) + '<div class="scale"><span>0 km</span><span>Highest point ' + num(d.top) + ' m</span><span>' + num(d.km) + ' km</span></div>';
+  return Charts.profile(d) + '<div class="scale"><span>0 km</span><span>' + tr('Highest point {n} m', {n:num(d.top)}) + '</span><span>' + num(d.km) + ' km</span></div>';
 }
 
 function whenHtml(n, button){
-  return '<div class="when"><span>Day ' + n + ', ' + Trip.dateOf(n) + '</span>' + button
-    + '<button type="button" data-step="-1" aria-label="Previous day">‹</button><button type="button" data-step="1" aria-label="Next day">›</button></div>';
+  return '<div class="when"><span>' + tr('Day {n}, {d}', {n:n, d:Trip.dateOf(n)}) + '</span>' + button
+    + '<button type="button" data-step="-1" aria-label="' + tr('Previous day') + '">‹</button><button type="button" data-step="1" aria-label="' + tr('Next day') + '">›</button></div>';
 }
 // A short line in capitals is a heading in the journal.
 function reportHtml(text){
   return '<div class="report">' + text.split(/\n+/).filter(function(p){ return p.trim(); }).map(function(p){
-    return /^[A-Z0-9 ]{4,40}$/.test(p) ? '<h3>' + esc(p) + '</h3>' : '<p>' + esc(p) + '</p>';
+    return /^[A-ZČĆĐŠŽ0-9 ]{4,40}$/.test(p) ? '<h3>' + esc(p) + '</h3>' : '<p>' + esc(p) + '</p>';
   }).join('') + '</div>';
 }
 
 // Heading, report, then how the day was joined to the next.
 function dayHtml(d){
-  return whenHtml(d.n, '<button type="button" class="ride3d" title="Ride this day up close">▶ Up close</button>')
-    + '<h2>' + esc(d.title) + '</h2><p class="where">' + esc(d.from === d.to ? 'Around ' + d.to : d.from + ' to ' + d.to) + '<br><span class="night">Night: ' + esc(Trip.night(d.n).name) + '</span></p>'
+  return whenHtml(d.n, '<button type="button" class="ride3d" title="' + tr('Ride this day up close') + '">' + tr('▶ Up close') + '</button>')
+    + '<h2>' + esc(d.title) + '</h2><p class="where">' + esc(d.from === d.to ? tr('Around {p}', {p:d.to}) : tr('{a} to {b}', {a:d.from, b:d.to})) + '<br><span class="night">' + esc(tr('Night: {p}', {p:Trip.night(d.n).name})) + '</span></p>'
     + reportHtml(d.text)
-    + (d.hours ? '' : moved('I didn\'t record this day. The line is a placeholder route, added later for the distance.'))
+    + (d.hours ? '' : moved(tr('I didn\'t record this day. The line is a placeholder route, added later for the distance.')))
     + (d === Trip.mark.day ? '<button type="button" class="wife" data-met="1">' + LOVE + '</button>' : '')
     + Trip.notes(d.i).map(function(t){ return moved(t.text); }).join('');
 }
-function restHtml(r){ return whenHtml(r.n, '') + '<h2>' + esc(r.title) + '</h2><p class="where">Off the bike in ' + esc(Trip.night(r.n).name) + '</p>' + reportHtml(r.text); }
+function restHtml(r){ return whenHtml(r.n, '') + '<h2>' + esc(r.title) + '</h2><p class="where">' + esc(tr('Off the bike in {p}', {p:Trip.night(r.n).name})) + '</p>' + reportHtml(r.text); }
 
 // The journal of a day off has the panel to itself, with that day's photos.
 function drawDay(m){
@@ -407,15 +408,15 @@ function drawDay(m){
   $('day').querySelector('.photos').innerHTML = d.photos.map(function(p, k){
     var on = dayOf(d, p);
     if(r ? on !== n : on !== n && Trip.rest(on)){ return ''; }
-    return '<button type="button" data-photo="' + k + '"><img loading="lazy" src="small/' + p[0] + '" alt="' + esc(p[1] || 'Photo ' + (k + 1) + ' from day ' + on) + '">' + (kind(p) ? '<i>' + KINDS[kind(p)].badge + '</i>' : '') + '</button>';
+    return '<button type="button" data-photo="' + k + '"><img loading="lazy" src="small/' + p[0] + '" alt="' + esc(p[1] || tr('Photo {k} from day {n}', {k:k + 1, n:on})) + '">' + (kind(p) ? '<i>' + KINDS[kind(p)].badge + '</i>' : '') + '</button>';
   }).join('');
 }
 
 function tipText(n){
   var M = Charts.METRICS[metric], v = Charts.value(n, metric), avg = Charts.weekly(n, metric);
-  var today = v !== null ? num(v, M.digits) + ' ' + M.unit : Trip.byN(n) ? 'no data' : 'no ride';
-  var week = avg === null ? '' : '. 7-day average (white line): ' + num(avg, M.digits) + ' ' + M.unit + (M.each === 'riding' ? ', riding days only' : ', rest days included');
-  return 'Day ' + n + ', ' + Trip.dateOf(n) + ': ' + today + week;
+  var today = v !== null ? num(v, M.digits) + ' ' + M.unit : tr(Trip.byN(n) ? 'no data' : 'no ride');
+  var week = avg === null ? '' : tr(M.each === 'riding' ? '. 7-day average (white line): {v}, riding days only' : '. 7-day average (white line): {v}, rest days included', {v:num(avg, M.digits) + ' ' + M.unit});
+  return tr('Day {n}, {d}: {v}', {n:n, d:Trip.dateOf(n), v:today}) + week;
 }
 
 // The ride in the side panel and the bars. On the evening of a ride it is still that one.
@@ -446,7 +447,7 @@ function draw(dt){
 function play(){
   if(playing){ return; }
   playing = true;
-  $('play').textContent = '❚❚ Pause';
+  $('play').textContent = tr('❚❚ Pause');
   intro.hidden = true;
   hud.hidden = place.hidden = false;
   last = performance.now();
@@ -455,7 +456,7 @@ function play(){
 
 function pause(){
   playing = false;
-  $('play').textContent = '▶ Play';
+  $('play').textContent = tr('▶ Play');
 }
 
 function frame(now){
@@ -553,7 +554,7 @@ $('restart').onclick = function(){
   settle();
   play();
 };
-intro.querySelector('button').onclick = toggle;
+intro.querySelector('.start').onclick = toggle;
 $('tour').onclick = function(){ pause(); goTo(days[ride.i].n); };
 follow.onclick = function(){ follow.hidden = true; view.follow(); if(!playing){ draw(JUMP); } };
 
@@ -696,7 +697,7 @@ function setRelief(times){
   relief = times;
   view.height(times);
   $('relief').querySelector('b').textContent = times + '×';
-  $('relief').title = 'Terrain height ' + times + '×. Press to change';
+  $('relief').title = tr('Terrain height {n}×. Press to change', {n:times});
   $('relief').setAttribute('aria-label', $('relief').title);
   if(!playing && !hud.hidden){ draw(JUMP); }
 }
@@ -737,7 +738,7 @@ var RUN_MS = 300, RUN_AHEAD = 6, running = 0, runButton = box.querySelector('.ru
 function run(on){
   clearInterval(running);
   running = on ? setInterval(nextFrame, RUN_MS) : 0;
-  runButton.textContent = on ? '❚❚ Pause time-lapse' : '▶ Play time-lapse';
+  runButton.textContent = tr(on ? '❚❚ Pause time-lapse' : '▶ Play time-lapse');
 }
 function nextFrame(){
   if(bigSphere.busy()){ return; }
@@ -753,7 +754,7 @@ function openPhoto(d, k){
   var p = d.photos[open.k];
   runButton.hidden = !lapse(p);
   fill(p);
-  box.querySelector('p').textContent = 'Day ' + dayOf(d, p) + '. ' + caption(d.photos[open.k]) + ' (' + (open.k + 1) + ' of ' + d.photos.length + ')';
+  box.querySelector('p').textContent = tr('Day {d}. {text} ({n} of {all})', {d:dayOf(d, p), text:caption(d.photos[open.k]), n:open.k + 1, all:d.photos.length});
   if(!box.open){ box.showModal(); }
 }
 box.onclick = function(e){
@@ -766,6 +767,14 @@ box.onkeydown = function(e){
   // In a 360 photo the arrows look around instead.
   if(by && !round(open.d.photos[open.k])){ run(false); openPhoto(open.d, open.k + by); }
 };
+
+// The other language, on the same day. Before the start there is no day to keep.
+document.querySelectorAll('.lang').forEach(function(b){
+  b.textContent = LANG === 'sr' ? 'English' : 'Srpski';
+  b.lang = LANG === 'sr' ? 'en' : 'sr-Latn';
+  b.onclick = function(){ setLang(LANG === 'sr' ? 'en' : 'sr', hud.hidden ? '' : pageDate()); };
+});
+function pageDate(){ var x = days.concat(Trip.rests).find(function(x){ return x.n === shownDay; }); return x ? x.date : ''; }
 
 setSound(true);
 setPlanet(true);

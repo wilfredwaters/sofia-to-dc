@@ -7,6 +7,8 @@
 <meta name="description" content="92 days, 17 countries and 6,700 kilometers by bicycle, replayed day by day in 3D with the daily reports, photos and effort.">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
+<script src="i18n-sr.js"></script>
+<script src="i18n.js"></script>
 </head>
 <body>
 <div id="map"></div>
@@ -19,6 +21,7 @@
       <button id="restart" type="button" title="Start again from Sofia" aria-label="Restart from Sofia">↺ Restart</button>
       <button id="tour" type="button" hidden>Back to the whole trip</button>
       <button id="tourBtn" type="button">Take the tour</button>
+      <button class="lang" type="button" lang="sr-Latn" title="Srpski / English">Srpski</button>
       <label>Show <select id="metric"></select></label>
       <span id="tip"></span>
     </div>
@@ -70,9 +73,11 @@
 </div>
 <dialog id="box" aria-label="Photo"><img alt=""><canvas hidden></canvas><video loop playsinline controls hidden></video><p></p><div class="tools"><button type="button" class="planet" hidden></button><button type="button" class="sound" hidden></button><button type="button" class="run" hidden>▶ Play time-lapse</button></div><button type="button" data-go="-1" aria-label="Previous photo">‹</button><button type="button" data-go="1" aria-label="Next photo">›</button><button type="button" data-go="0" aria-label="Close">×</button></dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script>translatePage();</script>
 <script src="terrain.js"></script>
 <script src="dock.js"></script>
 <script src="data.js"></script>
+<script>translateTrip(TRIP);</script>
 <script src="views.js"></script>
 <script src="trip.js"></script>
 <script src="map.js"></script>

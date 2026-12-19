@@ -1,19 +1,19 @@
 // Charts: the timeline bars, a day's elevation profile, and the Trends tab.
 var Charts = (function(){
 var WEEK = 7, PAD = {left:44, right:8, top:8, bottom:18};
-var MONTHS = [['May 2018', 1], ['June', 13], ['July', 43], ['August', 74]];   // name, first day of the trip in it
+var MONTHS = [[tr('May 2018'), 1], [tr('June'), 13], [tr('July'), 43], [tr('August'), 74]];   // name, first day of the trip in it
 
 // each: 'calendar' counts rest days as zero in the 7-day average; 'riding' skips them.
 var METRICS = {
-  km:{name:'Distance', unit:'km', digits:0, each:'calendar'},
-  up:{name:'Climbing', unit:'m', digits:0, each:'calendar'},
-  hours:{name:'Hours moving', unit:'h', digits:1, each:'calendar'},
-  speed:{name:'Average speed', unit:'km/h', digits:1, each:'riding'},
-  kcal:{name:'Calories (estimate)', unit:'kcal', digits:0, each:'calendar'},
-  watts:{name:'Power (estimate)', unit:'W', digits:0, each:'riding'}
+  km:{name:tr('Distance'), unit:'km', digits:0, each:'calendar'},
+  up:{name:tr('Climbing'), unit:'m', digits:0, each:'calendar'},
+  hours:{name:tr('Hours moving'), unit:'h', digits:1, each:'calendar'},
+  speed:{name:tr('Average speed'), unit:'km/h', digits:1, each:'riding'},
+  kcal:{name:tr('Calories (estimate)'), unit:'kcal', digits:0, each:'calendar'},
+  watts:{name:tr('Power (estimate)'), unit:'W', digits:0, each:'riding'}
 };
 
-function num(v, digits){ return v.toLocaleString('en-US', {minimumFractionDigits:digits || 0, maximumFractionDigits:digits || 0}); }
+function num(v, digits){ return v.toLocaleString(LOCALE, {minimumFractionDigits:digits || 0, maximumFractionDigits:digits || 0}); }
 function value(n, key){ var d = Trip.byN(n); return d && d[key] != null ? d[key] : null; }
 function most(list){ return Math.max.apply(null, list); }
 
@@ -119,7 +119,7 @@ var PROFILE_W = 400, PROFILE_H = 96, LEAST_M = 100;
 function profile(d){
   var low = Math.min(0, Math.min.apply(null, d.z)), color = Trip.LEGS[d.leg].color;
   var path = area(d, PROFILE_W, PROFILE_H, d.km, Math.max(LEAST_M, most(d.z) * 1.05), low);
-  return '<svg class="profile" viewBox="0 0 ' + PROFILE_W + ' ' + PROFILE_H + '" preserveAspectRatio="none" role="img" aria-label="Elevation profile">'
+  return '<svg class="profile" viewBox="0 0 ' + PROFILE_W + ' ' + PROFILE_H + '" preserveAspectRatio="none" role="img" aria-label="' + tr('Elevation profile') + '">'
     + '<clipPath id="ridden"><rect width="0" height="' + PROFILE_H + '"/></clipPath>'
     + '<path d="' + path + '" fill="' + color + '" fill-opacity=".25"/><path d="' + path + '" fill="' + color + '" clip-path="url(#ridden)"/></svg>';
 }
@@ -133,13 +133,13 @@ function bars(title, unit, digits, values){
 
 function records(){
   var rows = [
-    {name:'Longest day', key:'km', unit:'km', digits:0}, {name:'Most climbing', key:'up', unit:'m', digits:0},
-    {name:'Longest time moving', key:'hours', unit:'h', digits:1}, {name:'Highest point', key:'top', unit:'m', digits:0},
-    {name:'Most energy (estimate)', key:'kcal', unit:'kcal', digits:0}, {name:'Fastest average over 50 km', key:'speed', unit:'km/h', digits:1, least:50}
+    {name:tr('Longest day'), key:'km', unit:'km', digits:0}, {name:tr('Most climbing'), key:'up', unit:'m', digits:0},
+    {name:tr('Longest time moving'), key:'hours', unit:'h', digits:1}, {name:tr('Highest point'), key:'top', unit:'m', digits:0},
+    {name:tr('Most energy (estimate)'), key:'kcal', unit:'kcal', digits:0}, {name:tr('Fastest average over 50 km'), key:'speed', unit:'km/h', digits:1, least:50}
   ];
   return rows.map(function(r){
     var d = Trip.days.filter(function(x){ return x[r.key] != null && x.km >= (r.least || 0); }).reduce(function(a, b){ return b[r.key] > a[r.key] ? b : a; });
-    return '<button type="button" data-n="' + d.n + '"><span>' + r.name + '</span><b>' + num(d[r.key], r.digits) + ' ' + r.unit + '</b><small>Day ' + d.n + ': ' + d.from + ' to ' + d.to + '</small></button>';
+    return '<button type="button" data-n="' + d.n + '"><span>' + r.name + '</span><b>' + num(d[r.key], r.digits) + ' ' + r.unit + '</b><small>' + tr('Day {n}: {a} to {b}', {n:d.n, a:d.from, b:d.to}) + '</small></button>';
   }).join('');
 }
 
@@ -148,7 +148,7 @@ function ridge(){
   var W = 360, ROW = 13, TALL = 46, LEFT = 24, H = TALL + ROW * Trip.days.length + 4;
   var maxKm = most(Trip.days.map(function(d){ return d.km; })), maxZ = most(Trip.days.map(function(d){ return most(d.z); }));
   return '<svg class="ridge" viewBox="0 0 ' + W + ' ' + H + '">' + Trip.days.map(function(d, k){
-    var name = 'Day ' + d.n + ': ' + d.from + ' to ' + d.to + ', ' + num(d.km) + ' km';
+    var name = tr('Day {n}: {a} to {b}, {k} km', {n:d.n, a:d.from, b:d.to, k:num(d.km)});
     return '<g data-n="' + d.n + '" tabindex="0" role="button" aria-label="' + name + '" transform="translate(' + LEFT + ',' + ROW * k + ')"><title>' + name + '</title>'
       + '<path d="' + area(d, W - LEFT, TALL, maxKm, maxZ, 0) + '" fill="' + Trip.LEGS[d.leg].color + '" fill-opacity=".9" stroke="#14161a" stroke-width=".8"/>'
       + '<text x="-4" y="' + TALL + '" text-anchor="end" font-size="9" fill="#a5a8ae">' + d.n + '</text></g>';
@@ -158,13 +158,14 @@ function ridge(){
 function trends(){
   var L = Trip.LEGS.map(function(l, k){ return Trip.totals(Trip.leg(k)); });
   function all(key){ return L.map(function(t){ return t[key]; }); }
-  return '<h2>I went longer, not faster</h2>'
-    + '<p>After Vienna I rode ' + num((L[1].kmRide / L[0].kmRide - 1) * 100) + '% farther each riding day, ' + L[1].rides + ' days in a row. My average speed barely moved. The road was also flatter: ' + num(L[1].upPer100) + ' m of climbing per 100 km, down from ' + num(L[0].upPer100) + ' m.</p>'
-    + bars('Distance per riding day', 'km', 0, all('kmRide')) + bars('Hours moving per riding day', 'h', 1, all('hoursRide'))
-    + bars('Average speed', 'km/h', 1, all('speed')) + bars('Climbing per 100 km', 'm', 0, all('upPer100')) + bars('Power (estimate)', 'W', 0, all('watts'))
-    + '<p>My Strava weight was 85 kg at the start. In London I wrote that I was under 80 kg.</p>'
-    + '<h2>Records</h2><div class="records">' + records() + '</div>'
-    + '<h2>Every climb</h2><p class="note">Each row is a riding day, all at the same scale: length is distance, height is elevation. Tap one to open it.</p>' + ridge();
+  return '<h2>' + tr('I went longer, not faster') + '</h2>'
+    + '<p>' + tr('After Vienna I rode {more}% farther each riding day, {rides} days in a row. My average speed barely moved. The road was also flatter: {b} m of climbing per 100 km, down from {a} m.',
+      {more:num((L[1].kmRide / L[0].kmRide - 1) * 100), rides:L[1].rides, b:num(L[1].upPer100), a:num(L[0].upPer100)}) + '</p>'
+    + bars(tr('Distance per riding day'), 'km', 0, all('kmRide')) + bars(tr('Hours moving per riding day'), 'h', 1, all('hoursRide'))
+    + bars(tr('Average speed'), 'km/h', 1, all('speed')) + bars(tr('Climbing per 100 km'), 'm', 0, all('upPer100')) + bars(tr('Power (estimate)'), 'W', 0, all('watts'))
+    + '<p>' + tr('My Strava weight was 85 kg at the start. In London I wrote that I was under 80 kg.') + '</p>'
+    + '<h2>' + tr('Records') + '</h2><div class="records">' + records() + '</div>'
+    + '<h2>' + tr('Every climb') + '</h2><p class="note">' + tr('Each row is a riding day, all at the same scale: length is distance, height is elevation. Tap one to open it.') + '</p>' + ridge();
 }
 
 return {METRICS:METRICS, num:num, value:value, weekly:weekly, nAt:nAt, timeline:timeline, profile:profile, progress:progress, trends:trends};
