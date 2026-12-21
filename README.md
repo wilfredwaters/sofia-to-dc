@@ -32,7 +32,7 @@ for Equity app; steps in `tour-steps.js`).
 
 ## Serbian
 
-`?lang=sr`, or the blue button. Latin script. Plain links, the homepage's included, open in English.
+`?lang=sr`, or the blue button. Latin script.
 
     data/sr/*.md + i18n-sr.js --> tools/build_sr.py (checks) --> data-sr.js
 

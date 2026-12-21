@@ -1,6 +1,6 @@
 // Language: English (default) or Serbian in Latin script.
 //
-//   ?lang=sr --> tr() for the page's own text (i18n-sr.js)
+//   ?lang=sr, else the last one picked --> tr() for the page's own text (i18n-sr.js)
 //                                      --> reports swapped in TRIP (data-sr.js, loaded only for Serbian)
 //
 // tr('English text') gives the Serbian; text not in i18n-sr.js stays English.
@@ -8,8 +8,11 @@
 // Switching language reloads the page, so the map, labels and charts are all built in the new one.
 (function(){
 'use strict';
-// Only the link picks Serbian: the homepage and any plain link open in English.
-var lang = new URLSearchParams(location.search).get('lang') === 'sr' ? 'sr' : 'en';
+var KEY = 'sofia-lang';
+var q = new URLSearchParams(location.search).get('lang'), stored = null;
+try { stored = localStorage.getItem(KEY); } catch(e){}
+var lang = q === 'sr' || q === 'en' ? q : stored === 'sr' ? 'sr' : 'en';
+try { localStorage.setItem(KEY, lang); } catch(e){}
 window.LANG = lang;
 window.LOCALE = lang === 'sr' ? 'sr-Latn-RS' : 'en-US';
 if(lang === 'sr'){ document.write('<script src="data-sr.js"><\/script>'); }
@@ -30,6 +33,7 @@ window.countries = function(n){
 
 // Reloads in the other language, on the same day.
 window.setLang = function(to, date){
+  try { localStorage.setItem(KEY, to); } catch(e){}
   var u = new URL(location.href);
   u.searchParams.set('lang', to);
   if(date){ u.hash = date; }
