@@ -213,5 +213,6 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 .hint{animation:hintGlow 1s ease-in-out infinite;outline:2px solid #ffc800!important;outline-offset:1px}
 .hintTip{position:fixed;z-index:9999;pointer-events:none;background:#ffc800;color:#111;font:700 13px/1.2 sans-serif;padding:5px 9px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap;transition:opacity .5s}
 .hintTip.gone{opacity:0}
+@media (min-width:701px){.dock-edge.demo{background:rgba(255,200,0,.55);animation:hintGlow 1s ease-in-out infinite}}
 #grab.demo{background:#3a3115;outline-offset:-3px}
 #grab.demo span{background:#ffc800;width:56px}

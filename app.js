@@ -26,6 +26,10 @@ var box = $('box'), bigVideo = box.querySelector('video');
 var speed = dock.speed($('play'), 2);   // 2x by default (Wil, 2026-12-23)
 dock.panel({id:'panel', side:'right', width:360, bottom:'0px'});
 dock.panel({id:'feed', side:'left', width:320, bottom:'0px'});
+// Desktop opens wide: photos on the left half, the day panel on a quarter (Wil, 2026-12-23).
+var PANEL_L = 0.5, PANEL_R = 0.25;
+document.documentElement.style.setProperty('--dock-left', PANEL_L * 100 + 'vw');
+document.documentElement.style.setProperty('--dock-right', PANEL_R * 100 + 'vw');
 var phone = matchMedia('(max-width:700px)');
 
 function add(html){ var t = document.createElement('template'); t.innerHTML = html; return view.el.appendChild(t.content.firstChild); }
@@ -451,7 +455,7 @@ function play(){
   $('play').textContent = tr('❚❚ Pause');
   intro.hidden = true;
   hud.hidden = place.hidden = false;
-  if(!shownGrab && phone.matches && window.grabDemo){ shownGrab = true; window.grabDemo(hintDefaults); }   // as the ride leaves Sofia; then the notes
+  if(!shownGrab){ shownGrab = true; if(phone.matches){ window.grabDemo(hintDefaults); } else { panelDemo(hintDefaults); } }   // as the ride leaves Sofia; then the notes
   last = performance.now();
   requestAnimationFrame(frame);
 }
@@ -808,8 +812,41 @@ window.APP = {day:function(date){ var d = days.concat(Trip.rests).find(function(
   tab:function(t){ var b = document.querySelector('#tabs [data-tab="' + t + '"]'); if(b){ b.click(); } },
   pause:function(){ pause(); }};
 
+// On the first Play on desktop the panels show they resize: both edges glow and swing in and out while the
+// right panel steps through its tabs, then they settle at half and a quarter on Day (Wil, 2026-12-23).
+// The two swing opposite ways, so the map keeps a quarter of the screen. A touch on an edge or a tab stops it.
+var DEMO_L = [0.36, 0.56, 0.42, PANEL_L], DEMO_R = [0.3, 0.18, 0.28, PANEL_R], DEMO_TABS = ['trends', 'layers', 'about', 'day'];
+var DEMO_S = 0.75, DEMO_HOLD_S = 0.2;
+function panelDemo(after){
+  var root = document.documentElement, edges = document.querySelectorAll('.dock-edge-left, .dock-edge-right');
+  if(document.body.classList.contains('no-left') || document.body.classList.contains('no-right')){ return after(); }
+  var vw = innerWidth, l = $('feed').offsetWidth / vw, r = $('panel').offsetWidth / vw, i = 0, t0 = performance.now(), stop = false, lit = null;
+  function halt(e){ if(e.target.closest('.dock-edge, #tabs')){ stop = true; } }
+  function light(b){ if(lit){ lit.classList.remove('hint'); } lit = b; if(b){ b.classList.add('hint'); } }
+  function set(a, b){ root.style.setProperty('--dock-left', a * vw + 'px'); root.style.setProperty('--dock-right', b * vw + 'px'); window.dispatchEvent(new Event('resize')); }
+  function done(){
+    document.removeEventListener('pointerdown', halt, true);
+    edges.forEach(function(e){ e.classList.remove('demo'); });
+    light(null);
+    after();
+  }
+  document.addEventListener('pointerdown', halt, true);
+  edges.forEach(function(e){ e.classList.add('demo'); });
+  requestAnimationFrame(function step(now){
+    if(stop){ return done(); }
+    var u = Math.min(1, (now - t0) / 1000 / DEMO_S), e = u * u * (3 - 2 * u);
+    set(l + (DEMO_L[i] - l) * e, r + (DEMO_R[i] - r) * e);
+    if(u < 1){ return requestAnimationFrame(step); }
+    openTab(DEMO_TABS[i]);
+    light($('tabs').querySelector('[data-tab=' + DEMO_TABS[i] + ']'));
+    l = DEMO_L[i]; r = DEMO_R[i];
+    if(++i === DEMO_L.length){ return setTimeout(done, 700); }
+    setTimeout(function(){ t0 = performance.now(); requestAnimationFrame(step); }, DEMO_HOLD_S * 1000);
+  });
+}
+
 // At the start, the two defaults glow for a few seconds with a note beside each, so nobody thinks the hills or the
-// pace are real (Wil, 2026-12-23). On phones they wait for the grab bar's show, so the two don't compete.
+// pace are real (Wil, 2026-12-23). They wait for the first Play's panel or grab-bar show, so the two don't compete.
 var HINT_S = 6;
 function hintDefaults(){
   [['relief', tr('Terrain drawn {n}× taller', {n:relief}), 'left'], ['speed', tr('Playing at {n}× speed', {n:speed()}), 'above']].forEach(function(h){
@@ -833,7 +870,6 @@ document.body.inert = true;
 view.ready(function(){
   document.body.inert = false;
   setRelief(relief);
-  if(!phone.matches){ hintDefaults(); }   // phones: after the grab bar shows itself, on first Play
   view.onMove(mini.draw);
   if(!fromLink()){ drawDay(moment()); redraw(); }
   window.addEventListener('hashchange', fromLink);
