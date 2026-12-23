@@ -125,6 +125,8 @@ window.SR = {
   "Playback speed": "Brzina prikaza",
   "Terrain drawn {n}× taller": "Teren nacrtan {n}× viši",
   "Playing at {n}× speed": "Prikaz brzinom {n}×",
+  "Show the controls": "Prikaži kontrole",
+  "Hide the controls": "Sakrij kontrole",
 
   // ---- A day ----
   "Day {n}, {d}": "{n}. dan, {d}",

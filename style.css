@@ -9,6 +9,7 @@ button:hover,select:hover{border-color:var(--muted)}
 a{color:var(--accent)}
 h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2;margin:0}
 
+#stripBar{display:none}
 /* Phone drag bar: hidden on desktop, where the sheet adds no box. */
 #grab{display:none}
 #sheet{display:contents}
@@ -205,7 +206,13 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 /* A phone on its side: the map first. A slim strip (Play row and a short timeline), no overview frame, the live
    photo floating on the map; the panels open one at a time from their tabs (Wil, 2026-12-23). */
 @media (min-width:701px) and (max-height:500px){
-  :root{--strip:82px}
+  :root{--strip:0px}
+  body.strip-on{--strip:82px}
+  body:not(.strip-on) #strip{display:none}
+  #stripBar{display:flex;position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:5;gap:0;border-radius:999px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+  #stripBar button{min-height:32px;min-width:44px;padding:4px 12px;border:0;border-radius:0;background:rgba(12,14,18,.88);font-size:15px}
+  #stripBar .mini{background:var(--accent);color:#14161a}
+  body.strip-on #stripBar .mini{display:none}
   #strip{padding:5px 10px;gap:3px}
   #controls{flex-wrap:nowrap;gap:6px}
   #controls button,#controls select{min-height:30px;padding:4px 10px;font-size:13px}
@@ -240,6 +247,7 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 .hintTip.gone{opacity:0}
 @media (min-width:701px){.dock-edge.demo{background:rgba(255,200,0,.55);animation:hintGlow 1s ease-in-out infinite}}
 @keyframes tabPop{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1.08)}}
+#feed.scrollHint{box-shadow:inset 0 0 0 3px #ffc800}
 #tabs.demo{box-shadow:inset 0 0 0 2px #ffc800}
 #tabs button.tabHint{background:#ffc800!important;color:#111!important;border-color:#ffc800!important;font-weight:700;animation:tabPop .45s ease-out forwards,hintGlow 1s ease-in-out .45s infinite;position:relative;z-index:1}
 #grab.demo{background:#3a3115;outline-offset:-3px}

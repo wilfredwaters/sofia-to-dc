@@ -53,6 +53,21 @@ var card = add('<div id="card" hidden><div class="bar"><button type="button" cla
   + '<canvas class="sphere" tabindex="0" role="button" aria-label="' + tr('360 photo. Arrow keys look around, Enter enlarges.') + '" hidden></canvas><p></p></div>');
 floating(card, card.querySelector('.grip'), view.el, function(){});
 var follow = add('<button id="follow" type="button" hidden>' + tr('Follow the rider') + '</button>');
+// Sideways phones: the strip under the map hides behind a toggle, with Play on the map while it is away (Wil, 2026-12-23).
+var stripBar = add('<div id="stripBar"><button type="button" class="mini"></button><button type="button" class="more"></button></div>');
+function nameStrip(){
+  var on = document.body.classList.contains('strip-on'), more = stripBar.querySelector('.more');
+  more.textContent = on ? '▾' : '▴';
+  more.title = tr(on ? 'Hide the controls' : 'Show the controls');
+  more.setAttribute('aria-label', more.title);
+  more.setAttribute('aria-expanded', on);
+  stripBar.querySelector('.mini').textContent = playing ? '❚❚' : '▶';
+  stripBar.querySelector('.mini').setAttribute('aria-label', $('play').textContent);
+}
+stripBar.querySelector('.more').onclick = function(){ document.body.classList.toggle('strip-on'); nameStrip(); window.dispatchEvent(new Event('resize')); };
+stripBar.querySelector('.mini').onclick = function(){ $('play').click(); };
+new MutationObserver(nameStrip).observe($('play'), {childList:true, characterData:true, subtree:true});
+nameStrip();
 var intro = add('<div id="intro"><h1>' + tr('Sofia to Washington DC by bicycle') + '</h1>'
   + '<p>' + tr('I worked in Kuwait, then in Qatar. Significant moral injuries built up there. In May 2018 I started riding west.') + '</p>'
   + '<p>' + tr('92 days. 17 countries. No training.') + '</p><button type="button" class="start">' + tr('▶ Ride along') + '</button> <button type="button" class="lang" lang="sr-Latn" title="Srpski / English">Srpski</button></div>');
@@ -830,15 +845,19 @@ window.APP = {day:function(date){ var d = days.concat(Trip.rests).find(function(
 // 30% and 35%. Then the right panel's tabs light up one by one, ending on Day (Wil, 2026-12-23).
 // The two edges swing opposite ways, so the map keeps about a third of the screen. A touch on an edge or a tab stops it.
 var DEMO_L = [0.2, 0.4, 0.24, PANEL_L], DEMO_R = [0.42, 0.28, 0.4, PANEL_R], DEMO_TABS = ['trends', 'layers', 'about', 'day'];
-var DEMO_S = 0.75, DEMO_HOLD_S = 0.2, DEMO_TAB_S = 1.1;
+var DEMO_S = 0.75, DEMO_HOLD_S = 0.2, DEMO_TAB_S = 1.1, DEMO_ROLL_PX = 1800, DEMO_ROLL_LEAST = 0.6, DEMO_ROLL_MOST = 2.2;   // scroll: px a second, seconds each way
 function panelDemo(after){
   var root = document.documentElement, edges = document.querySelectorAll('.dock-edge-left, .dock-edge-right');
   if(document.body.classList.contains('no-left') || document.body.classList.contains('no-right')){ return after(); }
   var vw = innerWidth, l = $('feed').offsetWidth / vw, r = $('panel').offsetWidth / vw, i = 0, t0 = performance.now(), stop = false, lit = null;
-  function halt(e){ if(e.target.closest('.dock-edge, #tabs')){ stop = true; } }
+  function halt(e){ if(e.target.closest('.dock-edge, #tabs, #panel, #feed')){ stop = true; } }
   function light(b){ if(lit){ lit.classList.remove('tabHint'); } lit = b; if(b){ b.classList.add('tabHint'); } }
   function set(a, b){ root.style.setProperty('--dock-left', a * vw + 'px'); root.style.setProperty('--dock-right', b * vw + 'px'); window.dispatchEvent(new Event('resize')); }
+  var over = false;
   function done(){
+    if(over){ return; }
+    over = true;
+    $('feed').classList.remove('scrollHint');
     document.removeEventListener('pointerdown', halt, true);
     edges.forEach(function(e){ e.classList.remove('demo'); });
     $('tabs').classList.remove('demo');
@@ -846,11 +865,28 @@ function panelDemo(after){
     openTab('day');
     after();
   }
+  // Each tab scrolls to its foot and back, so its whole length shows; then the photo panel does the same and
+  // ends at its top, where new photos keep arriving (Wil, 2026-12-23).
   function tabs(k){
-    if(stop || k === DEMO_TABS.length){ return done(); }
+    if(stop){ return done(); }
+    if(k === DEMO_TABS.length){ light(null); $('tabs').classList.remove('demo'); $('feed').classList.add('scrollHint'); return roll($('feed'), function(){ $('feed').classList.remove('scrollHint'); done(); }); }
     openTab(DEMO_TABS[k]);
     light($('tabs').querySelector('[data-tab=' + DEMO_TABS[k] + ']'));
-    setTimeout(function(){ tabs(k + 1); }, DEMO_TAB_S * 1000);
+    setTimeout(function(){ roll($('panel'), function(){ tabs(k + 1); }); }, DEMO_TAB_S * 400);
+  }
+  function roll(el, next){
+    var far = Math.max(0, el.scrollHeight - el.clientHeight), s = Math.max(DEMO_ROLL_LEAST, Math.min(DEMO_ROLL_MOST, far / DEMO_ROLL_PX));
+    glide(el, 0, far, s, function(){ glide(el, far, 0, s * 0.7, next); });
+  }
+  function glide(el, from, to, secs, next){
+    var t0 = performance.now();
+    requestAnimationFrame(function go(now){
+      if(stop){ return done(); }
+      var u = Math.min(1, (now - t0) / 1000 / secs);
+      el.scrollTop = from + (to - from) * u * u * (3 - 2 * u);
+      if(u < 1){ return requestAnimationFrame(go); }
+      setTimeout(next, 250);
+    });
   }
   document.addEventListener('pointerdown', halt, true);
   edges.forEach(function(e){ e.classList.add('demo'); });
