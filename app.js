@@ -451,7 +451,7 @@ function play(){
   $('play').textContent = tr('❚❚ Pause');
   intro.hidden = true;
   hud.hidden = place.hidden = false;
-  if(!shownGrab && phone.matches && window.grabDemo){ shownGrab = true; window.grabDemo(); }   // as the ride leaves Sofia
+  if(!shownGrab && phone.matches && window.grabDemo){ shownGrab = true; window.grabDemo(hintDefaults); }   // as the ride leaves Sofia; then the notes
   last = performance.now();
   requestAnimationFrame(frame);
 }
@@ -809,7 +809,7 @@ window.APP = {day:function(date){ var d = days.concat(Trip.rests).find(function(
   pause:function(){ pause(); }};
 
 // At the start, the two defaults glow for a few seconds with a note beside each, so nobody thinks the hills or the
-// pace are real (Wil, 2026-12-23).
+// pace are real (Wil, 2026-12-23). On phones they wait for the grab bar's show, so the two don't compete.
 var HINT_S = 6;
 function hintDefaults(){
   [['relief', tr('Terrain drawn {n}× taller', {n:relief}), 'left'], ['speed', tr('Playing at {n}× speed', {n:speed()}), 'above']].forEach(function(h){
@@ -833,7 +833,7 @@ document.body.inert = true;
 view.ready(function(){
   document.body.inert = false;
   setRelief(relief);
-  hintDefaults();
+  if(!phone.matches){ hintDefaults(); }   // phones: after the grab bar shows itself, on first Play
   view.onMove(mini.draw);
   if(!fromLink()){ drawDay(moment()); redraw(); }
   window.addEventListener('hashchange', fromLink);

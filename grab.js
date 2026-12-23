@@ -37,12 +37,14 @@ grab.addEventListener('pointerup', function(){
 });
 // On the first Play the bar shows itself: it glows and pulls the map short, tall, short, then
 // leaves it at its tallest, the most map beside the photo pane (Wil, 2026-12-23). A touch stops it.
+// after() runs when it ends: the app's notes on terrain and speed follow it.
 var DEMO = [0.32, 0.78, 0.38, MAP_MAX], DEMO_S = 0.75, DEMO_HOLD_S = 0.2, demo = 0;
-window.grabDemo = function(){
-  if(!grab.offsetParent){ return; }
+window.grabDemo = function(after){
+  after = after || function(){};
+  if(!grab.offsetParent){ return after(); }
   var id = ++demo, vh = window.innerHeight, from = mapEl.offsetHeight, i = 0, t0 = performance.now();
   grab.classList.add('hint', 'demo');
-  function done(){ grab.classList.remove('hint', 'demo'); snap = nearest(); }
+  function done(){ grab.classList.remove('hint', 'demo'); snap = nearest(); after(); }
   requestAnimationFrame(function step(now){
     if(id !== demo){ return done(); }
     var u = Math.min(1, (now - t0) / 1000 / DEMO_S), e = u * u * (3 - 2 * u), to = vh * DEMO[i];
