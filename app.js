@@ -24,14 +24,25 @@ var shownDay = null, shownPhotos = null;
 var box = $('box'), bigVideo = box.querySelector('video');
 
 var speed = dock.speed($('play'), 2);   // 2x by default (Wil, 2026-12-23)
+// A phone on its side (wide but short): the map first. Both panels start shut, each opens from its tab, and
+// only one is open at a time; the live photo floats on the map (Wil, 2026-12-23).
+var flat = matchMedia('(min-width:701px) and (max-height:500px)');
+if(flat.matches){ document.body.classList.add('no-left', 'no-right'); }
 dock.panel({id:'panel', side:'right', width:360, bottom:'0px'});
 dock.panel({id:'feed', side:'left', width:320, bottom:'0px'});
 // Desktop opens with photos on 30% (more would blow up the low-resolution photos) and the rest shared evenly by
 // the map and the day panel (Wil, 2026-12-23).
-var PANEL_L = 0.3, PANEL_R = 0.35;
+var PANEL_L = flat.matches ? 0.4 : 0.3, PANEL_R = flat.matches ? 0.45 : 0.35;   // sideways phones open one at a time, wider
 document.documentElement.style.setProperty('--dock-left', PANEL_L * 100 + 'vw');
 document.documentElement.style.setProperty('--dock-right', PANEL_R * 100 + 'vw');
 var phone = matchMedia('(max-width:700px)');
+function dockTab(side){ return Array.prototype.find.call(document.querySelectorAll('.dock-tab'), function(b){ return !!b.style[side]; }); }
+function shut(side){ if(!document.body.classList.contains('no-' + side)){ dockTab(side).click(); } }
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('.dock-tab');
+  if(b && flat.matches){ shut(b.style.left ? 'right' : 'left'); dockFeed(); }   // after the tab's own toggle: shut the other one
+});
+flat.addEventListener('change', function(){ if(flat.matches){ shut('left'); shut('right'); } dockFeed(); });
 
 function add(html){ var t = document.createElement('template'); t.innerHTML = html; return view.el.appendChild(t.content.firstChild); }
 var hud = add('<div id="hud" hidden></div>');
@@ -325,7 +336,7 @@ $('past').onclick = function(e){
 // The day of the photos at the top of the view, kept in sight while they scroll.
 function headFeed(){
   var head = $('feedday'), y = head.getBoundingClientRect().bottom + 1;
-  var first = !phone.matches && !card.hidden && card.getBoundingClientRect().bottom > y ? cardNow : null;
+  var first = !phone.matches && !flat.matches && !card.hidden && card.getBoundingClientRect().bottom > y ? cardNow : null;
   var b = !first && Array.prototype.find.call($('past').children, function(x){ return x.getBoundingClientRect().bottom > y; });
   var x = first || (b && list[b.dataset.entry]);
   head.hidden = !x;
@@ -349,6 +360,8 @@ function dockFeed(){
   $('feed').hidden = false;
   $('feedday').after(card);
   $('frame').append($('overview'), $('dayinfo'));
+  // Sideways: the overview frame is hidden; the live photo floats on the map unless the photo panel is open.
+  if(flat.matches){ $('daytext').after($('dayinfo')); if(document.body.classList.contains('no-left')){ view.el.appendChild(card); } }
 }
 
 // Every video in the panel stops when playback does.
