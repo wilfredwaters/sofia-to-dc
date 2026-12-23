@@ -15,8 +15,9 @@
 //   s.busy()              still fetching the preview
 function Sphere(canvas, tapped, fixed){
 // The start is two zoom steps wider than it was, so riders' heads are not cut off (Wil, 2026-12-23).
+// A tiny planet starts zoomed right out, at the level Wil set by hand to see his head over the ball (2026-12-23).
 var DEG = Math.PI / 180, WIDE = 130, NARROW = 35, START = {yaw:0, pitch:-8, fov:115}, TILT = 85, TAP_PX = 5, WHEEL = 0.05, MAX_DPR = 2, BLEND_MS = 140;
-var DOWN = -90, PLANET = 2.1, PLANET_LEAST = 0.8, PLANET_MOST = 5;       // half the short side, in planet radii
+var DOWN = -90, PLANET = 5, PLANET_LEAST = 0.8, PLANET_MOST = 8;       // half the short side, in planet radii
 var CORNERS = [-1, -1, 1, -1, -1, 1, 1, 1];
 
 // Each pixel's ray is turned by the view, then looked up by longitude and latitude.
