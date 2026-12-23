@@ -35,6 +35,26 @@ grab.addEventListener('pointerup', function(){
   else { snap = (snap + 1) % SNAPS.length; setMapH(window.innerHeight * SNAPS[snap]); }
   drag = null;
 });
+// On the first Play the bar shows itself: it glows and pulls the map short, tall, short, then
+// leaves it at its tallest, the most map beside the photo pane (Wil, 2026-12-23). A touch stops it.
+var DEMO = [0.32, 0.78, 0.38, MAP_MAX], DEMO_S = 0.75, DEMO_HOLD_S = 0.2, demo = 0;
+window.grabDemo = function(){
+  if(!grab.offsetParent){ return; }
+  var id = ++demo, vh = window.innerHeight, from = mapEl.offsetHeight, i = 0, t0 = performance.now();
+  grab.classList.add('hint', 'demo');
+  function done(){ grab.classList.remove('hint', 'demo'); snap = nearest(); }
+  requestAnimationFrame(function step(now){
+    if(id !== demo){ return done(); }
+    var u = Math.min(1, (now - t0) / 1000 / DEMO_S), e = u * u * (3 - 2 * u), to = vh * DEMO[i];
+    setMapH(from + (to - from) * e);
+    if(u < 1){ return requestAnimationFrame(step); }
+    if(++i === DEMO.length){ return setTimeout(done, 600); }
+    from = to;
+    setTimeout(function(){ t0 = performance.now(); requestAnimationFrame(step); }, DEMO_HOLD_S * 1000);
+  });
+};
+grab.addEventListener('pointerdown', function(){ demo++; }, true);
+
 grab.addEventListener('keydown', function(e){
   if(e.key === 'ArrowUp'){ e.preventDefault(); snap = Math.max(0, snap - 1); setMapH(window.innerHeight * SNAPS[snap]); }
   if(e.key === 'ArrowDown'){ e.preventDefault(); snap = Math.min(SNAPS.length - 1, snap + 1); setMapH(window.innerHeight * SNAPS[snap]); }

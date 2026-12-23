@@ -444,12 +444,14 @@ function draw(dt){
 
 // ---- Playback ----
 
+var shownGrab = false;
 function play(){
   if(playing){ return; }
   playing = true;
   $('play').textContent = tr('❚❚ Pause');
   intro.hidden = true;
   hud.hidden = place.hidden = false;
+  if(!shownGrab && phone.matches && window.grabDemo){ shownGrab = true; window.grabDemo(); }   // as the ride leaves Sofia
   last = performance.now();
   requestAnimationFrame(frame);
 }
