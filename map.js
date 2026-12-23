@@ -120,7 +120,7 @@ var markOn = false;
 // Terrain height and North up sit in the same stack. app.js handles the presses.
 var northBox = document.createElement('div');
 northBox.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-northBox.innerHTML = '<button id="relief" type="button" title="' + tr('Terrain height {n}×. Press to change', {n:1}) + '" aria-label="' + tr('Terrain height {n}×. Press to change', {n:1}) + '"><svg viewBox="0 0 20 10" width="18" height="9" aria-hidden="true"><path d="M0 10l6-8 4 5 3-4 7 7z"/></svg><b>1×</b></button><button id="north" type="button" title="' + tr('North up') + '" aria-label="' + tr('North up') + '" aria-pressed="false">'
+northBox.innerHTML = '<button id="relief" type="button" title="' + tr('Terrain height {n}×. Press to change', {n:5}) + '" aria-label="' + tr('Terrain height {n}×. Press to change', {n:5}) + '"><svg viewBox="0 0 20 10" width="18" height="9" aria-hidden="true"><path d="M0 10l6-8 4 5 3-4 7 7z"/></svg><b>5×</b></button><button id="north" type="button" title="' + tr('North up') + '" aria-label="' + tr('North up') + '" aria-pressed="false">'
   + '<svg viewBox="0 0 20 24" width="17" height="21" aria-hidden="true"><path d="M10 0l5 9h-10z"/><text x="10" y="22.5" text-anchor="middle">N</text></svg></button>';
 map.addControl({onAdd:function(){ return northBox; }, onRemove:function(){ northBox.remove(); }}, 'bottom-right');
 
@@ -161,7 +161,7 @@ function turnVehicle(r){
 
 var day = NO_DAY, moved = NO_DAY;          // what the filters show now
 var keep = {route:null, moves:null};       // categories shown; null: all
-var terrainOn = true, times = 1, drawnTimes = 0;
+var terrainOn = true, times = 5, drawnTimes = 0;   // 5x by default (Wil, 2026-12-23)
 var northUp = false, onTurn = function(){};
 var following = true, onFree = function(){};
 

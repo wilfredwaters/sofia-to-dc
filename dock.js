@@ -8,7 +8,7 @@
 //   dock.panel({id, side, width, bottom})  dock a floating panel beside #map
 //   dock.tab({side, at, bottom, off})      only the tab: switches body class `off`
 //   dock.edge({side, at, bottom, size, set})  only the edge to drag
-//   dock.speed(play)                       adds 1x 2x 4x 0.5x after the Play
+//   dock.speed(play, start)                adds 1x 2x 4x 0.5x after the Play
 //                                          button; returns a function giving the speed
 //
 // side: 'left' or 'right'. bottom: height of the strip under the map (CSS).
@@ -76,8 +76,8 @@ function panel(o){
   tab({side:o.side, at:'var(' + at + ')', bottom:o.bottom, off:off});
 }
 
-function speed(play){
-  var i = 0, b = document.createElement('button');
+function speed(play, start){
+  var i = Math.max(0, SPEEDS.indexOf(start || 1)), b = document.createElement('button');
   b.type = 'button';
   b.id = 'speed';
   b.title = T('Playback speed');

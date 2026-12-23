@@ -123,6 +123,8 @@ window.SR = {
   "left": "levu",
   "right": "desnu",
   "Playback speed": "Brzina prikaza",
+  "Terrain drawn {n}× taller": "Teren nacrtan {n}× viši",
+  "Playing at {n}× speed": "Prikaz brzinom {n}×",
 
   // ---- A day ----
   "Day {n}, {d}": "{n}. dan, {d}",

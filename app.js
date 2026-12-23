@@ -13,7 +13,7 @@ var TOUR_CAM = {zoom:9, pitch:66, turn:.3}, HOLD_CAM = {zoom:9.8, pitch:68, turn
 var LOVE = Trip.mark.text + ' \u2764\uFE0F', MARK_COLOR = '#e8203f', FINALE_GLIDE = .9;                          // slower than the rest
 
 var RIDE_SECS_PER_KM = 0.35, RIDE_LEAST = 18, RIDE_MOST = 50, RIDE_PHOTO = 1.6, MAX_FRAME = 0.1;
-var relief = 1, RELIEF_MOST = 5;                // how many times taller the terrain is drawn
+var relief = 5, RELIEF_MOST = 5;                // 5x by default (Wil, 2026-12-23)                // how many times taller the terrain is drawn
 var AMERICAN_LEG = 2, photosOn = true;
 var JUMP = Infinity, STAY = 0;                  // camera time: go at once, or don't move
 
@@ -23,7 +23,7 @@ var mode = TOUR, playing = false, clock = 0, ride = null, metric = 'km', last = 
 var shownDay = null, shownPhotos = null;
 var box = $('box'), bigVideo = box.querySelector('video');
 
-var speed = dock.speed($('play'));
+var speed = dock.speed($('play'), 2);   // 2x by default (Wil, 2026-12-23)
 dock.panel({id:'panel', side:'right', width:360, bottom:'0px'});
 dock.panel({id:'feed', side:'left', width:320, bottom:'0px'});
 var phone = matchMedia('(max-width:700px)');
@@ -806,10 +806,32 @@ window.APP = {day:function(date){ var d = days.concat(Trip.rests).find(function(
   tab:function(t){ var b = document.querySelector('#tabs [data-tab="' + t + '"]'); if(b){ b.click(); } },
   pause:function(){ pause(); }};
 
+// At the start, the two defaults glow for a few seconds with a note beside each, so nobody thinks the hills or the
+// pace are real (Wil, 2026-12-23).
+var HINT_S = 6;
+function hintDefaults(){
+  [['relief', tr('Terrain drawn {n}× taller', {n:relief}), 'left'], ['speed', tr('Playing at {n}× speed', {n:speed()}), 'above']].forEach(function(h){
+    var b = $(h[0]);
+    if(!b || !b.offsetParent){ return; }
+    var r = b.getBoundingClientRect(), tip = document.createElement('div');
+    tip.className = 'hintTip';
+    tip.textContent = h[1];
+    document.body.appendChild(tip);
+    var tw = tip.offsetWidth, th = tip.offsetHeight, left, top;
+    if(h[2] === 'above'){ left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)); top = r.top - th - 8; }   // clear of Play beside it
+    else { left = r.left - tw - 10 > 8 ? r.left - tw - 10 : r.right + 10; top = r.top + r.height / 2 - th / 2; }
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+    b.classList.add('hint');
+    setTimeout(function(){ b.classList.remove('hint'); tip.classList.add('gone'); setTimeout(function(){ tip.remove(); }, 600); }, HINT_S * 1000);
+  });
+}
 // The page waits for the map: every control draws on it.
 document.body.inert = true;
 view.ready(function(){
   document.body.inert = false;
+  setRelief(relief);
+  hintDefaults();
   view.onMove(mini.draw);
   if(!fromLink()){ drawDay(moment()); redraw(); }
   window.addEventListener('hashchange', fromLink);

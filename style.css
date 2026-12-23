@@ -207,3 +207,9 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 @container (max-height:230px){#overview{display:none}}
 /* A narrow desktop map: smaller counters. */
 @media (min-width:701px){@container (max-width:460px){#hud{right:12px;gap:8px;justify-content:space-between;padding:8px 10px}#hud b{font-size:16px}#hud div{font-size:10.5px}}@container (max-width:320px){#place{top:96px}}}
+
+/* The defaults' glow at the start (Wil, 2026-12-23) */
+@keyframes hintGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,200,0,.9)}50%{box-shadow:0 0 0 7px rgba(255,200,0,0)}}
+.hint{animation:hintGlow 1s ease-in-out infinite;outline:2px solid #ffc800!important;outline-offset:1px}
+.hintTip{position:fixed;z-index:9999;pointer-events:none;background:#ffc800;color:#111;font:700 13px/1.2 sans-serif;padding:5px 9px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap;transition:opacity .5s}
+.hintTip.gone{opacity:0}
