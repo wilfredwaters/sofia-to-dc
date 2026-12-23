@@ -26,8 +26,9 @@ var box = $('box'), bigVideo = box.querySelector('video');
 var speed = dock.speed($('play'), 2);   // 2x by default (Wil, 2026-12-23)
 dock.panel({id:'panel', side:'right', width:360, bottom:'0px'});
 dock.panel({id:'feed', side:'left', width:320, bottom:'0px'});
-// Desktop opens wide: photos on the left half, the day panel on a quarter (Wil, 2026-12-23).
-var PANEL_L = 0.5, PANEL_R = 0.25;
+// Desktop opens with photos on 30% (more would blow up the low-resolution photos) and the rest shared evenly by
+// the map and the day panel (Wil, 2026-12-23).
+var PANEL_L = 0.3, PANEL_R = 0.35;
 document.documentElement.style.setProperty('--dock-left', PANEL_L * 100 + 'vw');
 document.documentElement.style.setProperty('--dock-right', PANEL_R * 100 + 'vw');
 var phone = matchMedia('(max-width:700px)');
@@ -813,9 +814,9 @@ window.APP = {day:function(date){ var d = days.concat(Trip.rests).find(function(
   pause:function(){ pause(); }};
 
 // On the first Play on desktop the panels show they resize: both edges glow and swing in and out, then settle at
-// half and a quarter. Then the right panel's tabs light up one by one, ending on Day (Wil, 2026-12-23).
-// The two edges swing opposite ways, so the map keeps a quarter of the screen. A touch on an edge or a tab stops it.
-var DEMO_L = [0.36, 0.56, 0.42, PANEL_L], DEMO_R = [0.3, 0.18, 0.28, PANEL_R], DEMO_TABS = ['trends', 'layers', 'about', 'day'];
+// 30% and 35%. Then the right panel's tabs light up one by one, ending on Day (Wil, 2026-12-23).
+// The two edges swing opposite ways, so the map keeps about a third of the screen. A touch on an edge or a tab stops it.
+var DEMO_L = [0.2, 0.4, 0.24, PANEL_L], DEMO_R = [0.42, 0.28, 0.4, PANEL_R], DEMO_TABS = ['trends', 'layers', 'about', 'day'];
 var DEMO_S = 0.75, DEMO_HOLD_S = 0.2, DEMO_TAB_S = 1.1;
 function panelDemo(after){
   var root = document.documentElement, edges = document.querySelectorAll('.dock-edge-left, .dock-edge-right');
