@@ -812,23 +812,31 @@ window.APP = {day:function(date){ var d = days.concat(Trip.rests).find(function(
   tab:function(t){ var b = document.querySelector('#tabs [data-tab="' + t + '"]'); if(b){ b.click(); } },
   pause:function(){ pause(); }};
 
-// On the first Play on desktop the panels show they resize: both edges glow and swing in and out while the
-// right panel steps through its tabs, then they settle at half and a quarter on Day (Wil, 2026-12-23).
-// The two swing opposite ways, so the map keeps a quarter of the screen. A touch on an edge or a tab stops it.
+// On the first Play on desktop the panels show they resize: both edges glow and swing in and out, then settle at
+// half and a quarter. Then the right panel's tabs light up one by one, ending on Day (Wil, 2026-12-23).
+// The two edges swing opposite ways, so the map keeps a quarter of the screen. A touch on an edge or a tab stops it.
 var DEMO_L = [0.36, 0.56, 0.42, PANEL_L], DEMO_R = [0.3, 0.18, 0.28, PANEL_R], DEMO_TABS = ['trends', 'layers', 'about', 'day'];
-var DEMO_S = 0.75, DEMO_HOLD_S = 0.2;
+var DEMO_S = 0.75, DEMO_HOLD_S = 0.2, DEMO_TAB_S = 1.1;
 function panelDemo(after){
   var root = document.documentElement, edges = document.querySelectorAll('.dock-edge-left, .dock-edge-right');
   if(document.body.classList.contains('no-left') || document.body.classList.contains('no-right')){ return after(); }
   var vw = innerWidth, l = $('feed').offsetWidth / vw, r = $('panel').offsetWidth / vw, i = 0, t0 = performance.now(), stop = false, lit = null;
   function halt(e){ if(e.target.closest('.dock-edge, #tabs')){ stop = true; } }
-  function light(b){ if(lit){ lit.classList.remove('hint'); } lit = b; if(b){ b.classList.add('hint'); } }
+  function light(b){ if(lit){ lit.classList.remove('tabHint'); } lit = b; if(b){ b.classList.add('tabHint'); } }
   function set(a, b){ root.style.setProperty('--dock-left', a * vw + 'px'); root.style.setProperty('--dock-right', b * vw + 'px'); window.dispatchEvent(new Event('resize')); }
   function done(){
     document.removeEventListener('pointerdown', halt, true);
     edges.forEach(function(e){ e.classList.remove('demo'); });
+    $('tabs').classList.remove('demo');
     light(null);
+    openTab('day');
     after();
+  }
+  function tabs(k){
+    if(stop || k === DEMO_TABS.length){ return done(); }
+    openTab(DEMO_TABS[k]);
+    light($('tabs').querySelector('[data-tab=' + DEMO_TABS[k] + ']'));
+    setTimeout(function(){ tabs(k + 1); }, DEMO_TAB_S * 1000);
   }
   document.addEventListener('pointerdown', halt, true);
   edges.forEach(function(e){ e.classList.add('demo'); });
@@ -837,11 +845,11 @@ function panelDemo(after){
     var u = Math.min(1, (now - t0) / 1000 / DEMO_S), e = u * u * (3 - 2 * u);
     set(l + (DEMO_L[i] - l) * e, r + (DEMO_R[i] - r) * e);
     if(u < 1){ return requestAnimationFrame(step); }
-    openTab(DEMO_TABS[i]);
-    light($('tabs').querySelector('[data-tab=' + DEMO_TABS[i] + ']'));
     l = DEMO_L[i]; r = DEMO_R[i];
-    if(++i === DEMO_L.length){ return setTimeout(done, 700); }
-    setTimeout(function(){ t0 = performance.now(); requestAnimationFrame(step); }, DEMO_HOLD_S * 1000);
+    if(++i < DEMO_L.length){ return setTimeout(function(){ t0 = performance.now(); requestAnimationFrame(step); }, DEMO_HOLD_S * 1000); }
+    edges.forEach(function(e){ e.classList.remove('demo'); });
+    $('tabs').classList.add('demo');
+    setTimeout(function(){ tabs(0); }, 300);
   });
 }
 

@@ -214,5 +214,8 @@ h1,h2{font-family:Georgia,serif;font-variant-numeric:lining-nums;line-height:1.2
 .hintTip{position:fixed;z-index:9999;pointer-events:none;background:#ffc800;color:#111;font:700 13px/1.2 sans-serif;padding:5px 9px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap;transition:opacity .5s}
 .hintTip.gone{opacity:0}
 @media (min-width:701px){.dock-edge.demo{background:rgba(255,200,0,.55);animation:hintGlow 1s ease-in-out infinite}}
+@keyframes tabPop{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1.08)}}
+#tabs.demo{box-shadow:inset 0 0 0 2px #ffc800}
+#tabs button.tabHint{background:#ffc800!important;color:#111!important;border-color:#ffc800!important;font-weight:700;animation:tabPop .45s ease-out forwards,hintGlow 1s ease-in-out .45s infinite;position:relative;z-index:1}
 #grab.demo{background:#3a3115;outline-offset:-3px}
 #grab.demo span{background:#ffc800;width:56px}
