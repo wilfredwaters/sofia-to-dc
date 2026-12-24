@@ -25,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PHOTOS = ROOT / 'photos'
+SPHERES = ROOT / 'spheres'
 SMALL = ROOT / 'small'
 
 FIRST, LAST = date(2018, 5, 20), date(2018, 8, 19)
@@ -39,6 +40,7 @@ TRIM_KM = 0.3          # cut from both ends of a day: hides where Wil slept
 MOVING_MS = 0.8        # slower than this counts as stopped
 SMOOTH = 2             # points each side in the elevation and speed average
 PHOTO_PX, SMALL_PX, PHOTO_QUALITY = 1100, 480, 60
+SPHERE_PX, SPHERE_SMALL_PX = 2048, 1024   # the export's 360 photos are 2048 wide; sips would blow them up
 
 # Columns by position: the header repeats some names.
 WHEN, NAME, TEXT, FILE, KG = 1, 2, 4, 12, 13
@@ -162,11 +164,17 @@ def skipped(code, skips):
     return any(s['first'] <= code <= s['last'] for s in skips)
 
 
-def shrink(source, target, size):
+def shrink(source, target, size, turn=0):
     if target.exists():
         return
-    subprocess.run(['sips', '-Z', str(size), '-s', 'format', 'jpeg', '-s', 'formatOptions', str(PHOTO_QUALITY),
-                    str(source), '--out', str(target)], check=True, capture_output=True)
+    subprocess.run(['sips', '-Z', str(size), *(['-r', str(turn)] if turn else []), '-s', 'format', 'jpeg',
+                    '-s', 'formatOptions', str(PHOTO_QUALITY), str(source), '--out', str(target)], check=True, capture_output=True)
+
+
+def strava_spheres():
+    """{code: degrees to turn} for the export's 360 photos, listed by hand in strava_spheres.csv.
+    Exactly 2:1 is not enough: some flat panoramas are 2:1 too."""
+    return {r['code']: int(r['turn'] or 0) for r in read_csv('strava_spheres.csv')}
 
 
 def km_at(points, test):
@@ -234,7 +242,7 @@ def add_media(days):
 
 def save_photos(zf, names, day):
     """Resize a day's photos. Returns [(file, original name)]."""
-    have, skips, saved = set(zf.namelist()), read_csv('photos_skip.csv'), []
+    have, skips, saved, spheres = set(zf.namelist()), read_csv('photos_skip.csv'), [], strava_spheres()
     for i, name in enumerate([n for n in names if n in have], 1):
         code = f'{day:%m%d}-{i:02d}'
         target = PHOTOS / f'{code}.jpg'
@@ -243,6 +251,14 @@ def save_photos(zf, names, day):
             (SMALL / target.name).unlink(missing_ok=True)
             continue
         saved.append((target.name, name))
+        if code in spheres:   # a 360 photo: full size in spheres/, its preview in small/, as tools/media.py makes them
+            target.unlink(missing_ok=True)
+            with tempfile.NamedTemporaryFile(suffix='.jpg') as tmp:
+                tmp.write(zf.read(name))
+                tmp.flush()
+                shrink(tmp.name, SPHERES / target.name, SPHERE_PX, spheres[code])
+            shrink(SPHERES / target.name, SMALL / target.name, SPHERE_SMALL_PX)
+            continue
         if not target.exists():
             with tempfile.NamedTemporaryFile(suffix='.jpg') as tmp:
                 tmp.write(zf.read(name))
@@ -296,6 +312,7 @@ def build_day(zf, row, info, captions, cuts, journal):
     spots = place_photos([f[:-4] for f, _ in photos], points, length)
 
     own = {c['photo']: c['caption'] for c in read_csv('captions.csv')}
+    spheres = strava_spheres()
 
     record = {
         'n': (day - FIRST).days + 1, 'date': info['date'], 'title': row[NAME].strip(), 'text': text,
@@ -311,7 +328,8 @@ def build_day(zf, row, info, captions, cuts, journal):
         'lead': f"{info['photo'] if '-' in info['photo'] else format(day, '%m%d-') + info['photo']}.jpg" if info['photo'] else '',
         # file, caption, km, place: '' from the exact time, None approximate.
         # add_media() adds a fifth item: {time, kind, lapse, n}
-        'photos': [[f, own.get(f[:-4]) or captions.get(name, ''), *spot] for (f, name), spot in zip(photos, spots)],
+        'photos': [[f, own.get(f[:-4]) or captions.get(name, ''), *spot, *([{'kind': 'sphere'}] if f[:-4] in spheres else [])]
+                   for (f, name), spot in zip(photos, spots)],
         'track': pack([thin(p) for p in pieces]),
     }
 
