@@ -23,7 +23,7 @@ var mode = TOUR, playing = false, clock = 0, ride = null, metric = 'km', last = 
 var shownDay = null, shownPhotos = null;
 var box = $('box'), bigVideo = box.querySelector('video');
 
-var speed = dock.speed($('play'), 2);   // 2x by default (Wil, 2026-12-23)
+var speed = dock.speed($('play'), 2, {demo:false});   // 2x by default (Wil, 2026-12-23); its own onboarding, panelDemo
 // A phone on its side (wide but short): the map first. Both panels start shut, each opens from its tab, and
 // only one is open at a time; the live photo floats on the map (Wil, 2026-12-23).
 var flat = matchMedia('(min-width:701px) and (max-height:500px)');
